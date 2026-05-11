@@ -1,8 +1,43 @@
+import { redirect } from "next/navigation";
+import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { TranslateDocClient } from "./TranslateDocClient";
+import { TranslateDocClient, type SavedDoc } from "./TranslateDocClient";
 
 export default async function TranslatePage() {
-  const tonePresets = await db.tonePreset.findMany({ orderBy: { isDefault: "desc" } });
+  const session = await auth();
+  if (!session?.user) redirect("/login");
+
+  const [tonePresets, docs] = await Promise.all([
+    db.tonePreset.findMany({ orderBy: { isDefault: "desc" } }),
+    db.translatedDocument.findMany({
+      where: { ownerId: session.user.id },
+      orderBy: { createdAt: "desc" },
+      select: {
+        id: true,
+        filename: true,
+        title: true,
+        seoTitle: true,
+        seoDescription: true,
+        abstract: true,
+        originalChars: true,
+        translatedChars: true,
+        createdAt: true,
+      },
+    }),
+  ]);
+
+  const savedDocs: SavedDoc[] = docs.map((d) => ({
+    id: d.id,
+    filename: d.filename,
+    title: d.title,
+    seoTitle: d.seoTitle,
+    seoDescription: d.seoDescription,
+    abstract: d.abstract,
+    originalChars: d.originalChars,
+    translatedChars: d.translatedChars,
+    createdAt: d.createdAt.toISOString(),
+  }));
+
   return (
     <div className="mx-auto max-w-5xl space-y-8">
       <header>
@@ -10,10 +45,11 @@ export default async function TranslatePage() {
         <h1 className="font-display text-3xl tracking-tight">Translate a document</h1>
         <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
           Drop an Italian article (.docx, .txt, or .md). Claude translates it into English
-          and produces a clean Word document for download.
+          and produces a clean Word document for download. Every translation is saved below so
+          you can come back to it later.
         </p>
       </header>
-      <TranslateDocClient tonePresets={tonePresets} />
+      <TranslateDocClient tonePresets={tonePresets} savedDocs={savedDocs} />
     </div>
   );
 }

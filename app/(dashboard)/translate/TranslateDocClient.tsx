@@ -1,8 +1,21 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Copy, Download, FileUp, Loader2, RefreshCw, Sparkles, X } from "lucide-react";
+import {
+  Copy,
+  Download,
+  FileText,
+  FileUp,
+  FolderOpen,
+  Loader2,
+  RefreshCw,
+  Save,
+  Sparkles,
+  Trash2,
+  X,
+} from "lucide-react";
 import type { TonePreset } from "@prisma/client";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -10,7 +23,7 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { cn } from "@/lib/utils";
+import { cn, formatDate, truncate } from "@/lib/utils";
 
 type Seo = { seoTitle: string; seoDescription: string; abstract: string };
 
@@ -22,7 +35,19 @@ type Result = {
   sizes: { originalChars: number; translatedChars: number };
 };
 
-type Props = { tonePresets: TonePreset[] };
+export type SavedDoc = {
+  id: string;
+  filename: string;
+  title: string;
+  seoTitle: string | null;
+  seoDescription: string | null;
+  abstract: string | null;
+  originalChars: number;
+  translatedChars: number;
+  createdAt: string;
+};
+
+type Props = { tonePresets: TonePreset[]; savedDocs: SavedDoc[] };
 
 const ACCEPTED = ".docx,.txt,.md";
 
@@ -32,7 +57,8 @@ const LIMITS = {
   abstract: 150,
 } as const;
 
-export function TranslateDocClient({ tonePresets }: Props) {
+export function TranslateDocClient({ tonePresets, savedDocs }: Props) {
+  const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -44,6 +70,51 @@ export function TranslateDocClient({ tonePresets }: Props) {
   const [seoDescription, setSeoDescription] = useState("");
   const [abstract, setAbstract] = useState("");
   const [tonePresetId, setTonePresetId] = useState<string | null>(null);
+  const [savedId, setSavedId] = useState<string | null>(null);
+  const [savedSnapshot, setSavedSnapshot] = useState<string>("");
+  const [saving, setSaving] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+
+  function snapshotKey(): string {
+    return JSON.stringify({ editedTitle, editedTranslation, seoTitle, seoDescription, abstract });
+  }
+  const dirty = savedId !== null && snapshotKey() !== savedSnapshot;
+
+  async function persist(initial: Result, options?: { initialTitle?: string; initialSeo?: Seo }) {
+    const title = options?.initialTitle ?? deriveTitle(initial.filename, initial.translatedText);
+    const seo = options?.initialSeo ?? initial.seo;
+    try {
+      const res = await fetch("/api/translated-documents", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          filename: initial.filename,
+          title,
+          originalText: initial.originalText,
+          translatedText: initial.translatedText,
+          seoTitle: seo.seoTitle || null,
+          seoDescription: seo.seoDescription || null,
+          abstract: seo.abstract || null,
+          tonePresetId,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "Save failed");
+      setSavedId(data.doc.id);
+      setSavedSnapshot(
+        JSON.stringify({
+          editedTitle: title,
+          editedTranslation: initial.translatedText,
+          seoTitle: seo.seoTitle,
+          seoDescription: seo.seoDescription,
+          abstract: seo.abstract,
+        })
+      );
+      router.refresh();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Save failed");
+    }
+  }
 
   async function handleFile(file: File) {
     setBusy(true);
@@ -57,13 +128,17 @@ export function TranslateDocClient({ tonePresets }: Props) {
       if (!res.ok) throw new Error(data.error ?? "Translation failed");
 
       const r = data as Result;
+      const initialTitle = deriveTitle(r.filename, r.translatedText);
       setResult(r);
       setEditedTranslation(r.translatedText);
-      setEditedTitle(deriveTitle(r.filename, r.translatedText));
+      setEditedTitle(initialTitle);
       setSeoTitle(r.seo.seoTitle);
       setSeoDescription(r.seo.seoDescription);
       setAbstract(r.seo.abstract);
-      toast.success("Translated + SEO generated");
+
+      // Auto-save so a navigation away doesn't lose work
+      await persist(r, { initialTitle, initialSeo: r.seo });
+      toast.success("Translated + saved");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed");
     } finally {
@@ -76,6 +151,113 @@ export function TranslateDocClient({ tonePresets }: Props) {
     setDragging(false);
     const file = e.dataTransfer.files?.[0];
     if (file) handleFile(file);
+  }
+
+  async function saveChanges() {
+    if (!savedId) return;
+    setSaving(true);
+    try {
+      const res = await fetch(`/api/translated-documents/${savedId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: editedTitle,
+          translatedText: editedTranslation,
+          seoTitle: seoTitle || null,
+          seoDescription: seoDescription || null,
+          abstract: abstract || null,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "Save failed");
+      setSavedSnapshot(snapshotKey());
+      toast.success("Changes saved");
+      router.refresh();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Save failed");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function openSaved(id: string) {
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/translated-documents/${id}`);
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "Failed");
+      const d = data.doc;
+      const r: Result = {
+        filename: d.filename,
+        originalText: d.originalText,
+        translatedText: d.translatedText,
+        seo: {
+          seoTitle: d.seoTitle ?? "",
+          seoDescription: d.seoDescription ?? "",
+          abstract: d.abstract ?? "",
+        },
+        sizes: { originalChars: d.originalChars, translatedChars: d.translatedChars },
+      };
+      setResult(r);
+      setEditedTitle(d.title);
+      setEditedTranslation(d.translatedText);
+      setSeoTitle(d.seoTitle ?? "");
+      setSeoDescription(d.seoDescription ?? "");
+      setAbstract(d.abstract ?? "");
+      setSavedId(d.id);
+      setSavedSnapshot(
+        JSON.stringify({
+          editedTitle: d.title,
+          editedTranslation: d.translatedText,
+          seoTitle: d.seoTitle ?? "",
+          seoDescription: d.seoDescription ?? "",
+          abstract: d.abstract ?? "",
+        })
+      );
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function deleteSaved(id: string, name: string) {
+    if (!confirm(`Delete "${name}"? This cannot be undone.`)) return;
+    setDeletingId(id);
+    try {
+      const res = await fetch(`/api/translated-documents/${id}`, { method: "DELETE" });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error ?? "Failed");
+      }
+      // If we're viewing this doc, clear the editor
+      if (savedId === id) reset();
+      toast.success("Deleted");
+      router.refresh();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed");
+    } finally {
+      setDeletingId(null);
+    }
+  }
+
+  async function downloadSaved(id: string, filename: string) {
+    try {
+      const res = await fetch(`/api/translated-documents/${id}/download`);
+      if (!res.ok) throw new Error("Download failed");
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename.replace(/\.[^.]+$/, "") + "-EN.docx";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed");
+    }
   }
 
   async function regenerateSeo() {
@@ -163,182 +345,246 @@ export function TranslateDocClient({ tonePresets }: Props) {
     setSeoTitle("");
     setSeoDescription("");
     setAbstract("");
+    setSavedId(null);
+    setSavedSnapshot("");
   }
 
-  // ────────────────────────────────────────────────────────────────────
-  // Empty / loading state
-  // ────────────────────────────────────────────────────────────────────
-
-  if (!result) {
-    return (
-      <Card>
-        <CardContent className="pt-6">
-          <div
-            onDragOver={(e) => {
-              e.preventDefault();
-              setDragging(true);
-            }}
-            onDragLeave={() => setDragging(false)}
-            onDrop={onDrop}
-            className={`flex flex-col items-center justify-center rounded-md border-2 border-dashed p-16 text-center transition-colors ${
-              dragging ? "border-champagne bg-champagne/10" : "border-border"
-            }`}
-          >
-            {busy ? (
-              <>
-                <Loader2 className="mb-4 h-10 w-10 animate-spin text-champagne" strokeWidth={1.5} />
-                <p className="font-display text-lg">Translating + generating SEO…</p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Usually 15–45 seconds depending on length.
-                </p>
-              </>
-            ) : (
-              <>
-                <FileUp className="mb-4 h-10 w-10 text-muted-foreground" strokeWidth={1.5} />
-                <p className="font-display text-xl">Drop your Italian document here</p>
-                <p className="mt-2 text-sm text-muted-foreground">
-                  .docx, .txt, or .md — up to 10MB
-                </p>
-                <input
-                  ref={fileRef}
-                  type="file"
-                  accept={ACCEPTED}
-                  hidden
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    if (f) handleFile(f);
-                  }}
-                />
-                <Button className="mt-6" size="lg" onClick={() => fileRef.current?.click()}>
-                  <FileUp className="mr-2 h-4 w-4" /> Browse files
-                </Button>
-              </>
-            )}
-          </div>
-
-          {tonePresets.length > 1 ? (
-            <div className="mt-6 grid items-end gap-3 sm:grid-cols-[1fr_220px]">
-              <div>
-                <Label>Voice (optional)</Label>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Tone preset for translation, SEO, and abstract.
-                </p>
-              </div>
-              <Select
-                value={tonePresetId ?? "__default__"}
-                onValueChange={(v) => setTonePresetId(v === "__default__" ? null : v)}
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="__default__">House default</SelectItem>
-                  {tonePresets.map((p) => (
-                    <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          ) : null}
-        </CardContent>
-      </Card>
-    );
-  }
-
-  // ────────────────────────────────────────────────────────────────────
-  // Result state
-  // ────────────────────────────────────────────────────────────────────
+  // ──────────────────────────────────────────────────────────────────────
+  // Render
+  // ──────────────────────────────────────────────────────────────────────
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border bg-champagne/10 px-4 py-3">
-        <div className="flex items-center gap-3">
-          <Sparkles className="h-5 w-5 text-champagne" strokeWidth={1.5} />
-          <div>
-            <p className="font-medium">{result.filename}</p>
-            <p className="text-xs text-muted-foreground">
-              {result.sizes.originalChars.toLocaleString()} → {result.sizes.translatedChars.toLocaleString()} characters
-            </p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button variant="ghost" size="sm" onClick={copyToClipboard}>
-            <Copy className="mr-2 h-3 w-3" /> Copy all
-          </Button>
-          <Button onClick={downloadDocx} disabled={busy}>
-            {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
-            Download .docx
-          </Button>
-          <Button variant="ghost" size="icon" onClick={reset} title="Start over">
-            <X className="h-4 w-4" />
-          </Button>
-        </div>
-      </div>
-
-      <Card>
-        <CardContent className="space-y-4 pt-6">
-          <div className="flex items-center justify-between">
-            <p className="eyebrow">Metadata</p>
-            <Button variant="outline" size="sm" onClick={regenerateSeo} disabled={regenerating}>
-              {regenerating ? (
-                <Loader2 className="mr-2 h-3 w-3 animate-spin" />
+    <div className="space-y-8">
+      {!result ? (
+        <Card>
+          <CardContent className="pt-6">
+            <div
+              onDragOver={(e) => {
+                e.preventDefault();
+                setDragging(true);
+              }}
+              onDragLeave={() => setDragging(false)}
+              onDrop={onDrop}
+              className={`flex flex-col items-center justify-center rounded-md border-2 border-dashed p-16 text-center transition-colors ${
+                dragging ? "border-champagne bg-champagne/10" : "border-border"
+              }`}
+            >
+              {busy ? (
+                <>
+                  <Loader2 className="mb-4 h-10 w-10 animate-spin text-champagne" strokeWidth={1.5} />
+                  <p className="font-display text-lg">Translating + generating SEO…</p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Usually 15–45 seconds depending on length.
+                  </p>
+                </>
               ) : (
-                <RefreshCw className="mr-2 h-3 w-3" />
+                <>
+                  <FileUp className="mb-4 h-10 w-10 text-muted-foreground" strokeWidth={1.5} />
+                  <p className="font-display text-xl">Drop your Italian document here</p>
+                  <p className="mt-2 text-sm text-muted-foreground">
+                    .docx, .txt, or .md — up to 10MB
+                  </p>
+                  <input
+                    ref={fileRef}
+                    type="file"
+                    accept={ACCEPTED}
+                    hidden
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) handleFile(f);
+                    }}
+                  />
+                  <Button className="mt-6" size="lg" onClick={() => fileRef.current?.click()}>
+                    <FileUp className="mr-2 h-4 w-4" /> Browse files
+                  </Button>
+                </>
               )}
-              Regenerate SEO + abstract
-            </Button>
-          </div>
+            </div>
 
-          <div className="space-y-2">
-            <Label>Title</Label>
-            <Input value={editedTitle} onChange={(e) => setEditedTitle(e.target.value)} />
-          </div>
-
-          <CharField
-            label="SEO title"
-            hint="Shown in Google's blue link. Keep under ~60 chars."
-            limit={LIMITS.seoTitle}
-            value={seoTitle}
-            onChange={setSeoTitle}
-          />
-          <CharField
-            label="SEO description"
-            hint="Snippet under the link in search results. ~150–160 chars."
-            limit={LIMITS.seoDescription}
-            value={seoDescription}
-            onChange={setSeoDescription}
-            multiline
-          />
-          <CharField
-            label="Abstract"
-            hint="Editorial hook for cards and previews. Hard limit 150."
-            limit={LIMITS.abstract}
-            value={abstract}
-            onChange={setAbstract}
-            multiline
-          />
-        </CardContent>
-      </Card>
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Card>
-          <CardContent className="space-y-2 pt-6">
-            <Label>Italian (original)</Label>
-            <Textarea value={result.originalText} readOnly rows={24} className="bg-muted/40 font-sans" />
+            {tonePresets.length > 1 ? (
+              <div className="mt-6 grid items-end gap-3 sm:grid-cols-[1fr_220px]">
+                <div>
+                  <Label>Voice (optional)</Label>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Tone preset for translation, SEO, and abstract.
+                  </p>
+                </div>
+                <Select
+                  value={tonePresetId ?? "__default__"}
+                  onValueChange={(v) => setTonePresetId(v === "__default__" ? null : v)}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__default__">House default</SelectItem>
+                    {tonePresets.map((p) => (
+                      <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            ) : null}
           </CardContent>
         </Card>
-        <Card>
-          <CardContent className="space-y-2 pt-6">
-            <Label>English (translated — edit before downloading if you like)</Label>
-            <Textarea
-              value={editedTranslation}
-              onChange={(e) => setEditedTranslation(e.target.value)}
-              rows={24}
-              className="font-sans"
-            />
-          </CardContent>
-        </Card>
-      </div>
+      ) : (
+        // ── Editor for the currently-active translation ─────────────────
+        <div className="space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border bg-champagne/10 px-4 py-3">
+            <div className="flex items-center gap-3">
+              <Sparkles className="h-5 w-5 text-champagne" strokeWidth={1.5} />
+              <div>
+                <p className="font-medium">{result.filename}</p>
+                <p className="text-xs text-muted-foreground">
+                  {result.sizes.originalChars.toLocaleString()} → {result.sizes.translatedChars.toLocaleString()} characters
+                  {savedId ? ` · ${dirty ? "unsaved changes" : "saved"}` : ""}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              {savedId && dirty ? (
+                <Button variant="outline" size="sm" onClick={saveChanges} disabled={saving}>
+                  {saving ? <Loader2 className="mr-2 h-3 w-3 animate-spin" /> : <Save className="mr-2 h-3 w-3" />}
+                  Save changes
+                </Button>
+              ) : null}
+              <Button variant="ghost" size="sm" onClick={copyToClipboard}>
+                <Copy className="mr-2 h-3 w-3" /> Copy all
+              </Button>
+              <Button onClick={downloadDocx} disabled={busy}>
+                {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
+                Download .docx
+              </Button>
+              <Button variant="ghost" size="icon" onClick={reset} title="Close editor">
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
+          </div>
+
+          <Card>
+            <CardContent className="space-y-4 pt-6">
+              <div className="flex items-center justify-between">
+                <p className="eyebrow">Metadata</p>
+                <Button variant="outline" size="sm" onClick={regenerateSeo} disabled={regenerating}>
+                  {regenerating ? (
+                    <Loader2 className="mr-2 h-3 w-3 animate-spin" />
+                  ) : (
+                    <RefreshCw className="mr-2 h-3 w-3" />
+                  )}
+                  Regenerate SEO + abstract
+                </Button>
+              </div>
+
+              <div className="space-y-2">
+                <Label>Title</Label>
+                <Input value={editedTitle} onChange={(e) => setEditedTitle(e.target.value)} />
+              </div>
+
+              <CharField label="SEO title" hint="Shown in Google's blue link. Keep under ~60 chars." limit={LIMITS.seoTitle} value={seoTitle} onChange={setSeoTitle} />
+              <CharField label="SEO description" hint="Snippet under the link in search results. ~150–160 chars." limit={LIMITS.seoDescription} value={seoDescription} onChange={setSeoDescription} multiline />
+              <CharField label="Abstract" hint="Editorial hook for cards and previews. Hard limit 150." limit={LIMITS.abstract} value={abstract} onChange={setAbstract} multiline />
+            </CardContent>
+          </Card>
+
+          <div className="grid gap-4 lg:grid-cols-2">
+            <Card>
+              <CardContent className="space-y-2 pt-6">
+                <Label>Italian (original)</Label>
+                <Textarea value={result.originalText} readOnly rows={24} className="bg-muted/40 font-sans" />
+              </CardContent>
+            </Card>
+            <Card>
+              <CardContent className="space-y-2 pt-6">
+                <Label>English (translated — edit before downloading if you like)</Label>
+                <Textarea
+                  value={editedTranslation}
+                  onChange={(e) => setEditedTranslation(e.target.value)}
+                  rows={24}
+                  className="font-sans"
+                />
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+      )}
+
+      {/* ── Saved translations list ──────────────────────────────────── */}
+      <section className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="font-display text-xl tracking-tight">Saved translations</h2>
+          <span className="text-xs text-muted-foreground">
+            {savedDocs.length} document{savedDocs.length === 1 ? "" : "s"}
+          </span>
+        </div>
+
+        {savedDocs.length === 0 ? (
+          <Card>
+            <CardContent className="py-10 text-center text-sm text-muted-foreground">
+              Translate a document above and it'll appear here automatically.
+            </CardContent>
+          </Card>
+        ) : (
+          <Card>
+            <CardContent className="divide-y p-0">
+              {savedDocs.map((d) => (
+                <div
+                  key={d.id}
+                  className={cn(
+                    "flex items-center gap-3 px-4 py-3 transition-colors",
+                    savedId === d.id ? "bg-champagne/10" : ""
+                  )}
+                >
+                  <FileText className="h-4 w-4 text-muted-foreground" strokeWidth={1.5} />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium">{d.title}</p>
+                    <p className="truncate text-[11px] text-muted-foreground">
+                      {d.filename} · {d.translatedChars.toLocaleString()} chars · {formatDate(d.createdAt)}
+                    </p>
+                    {d.abstract ? (
+                      <p className="mt-1 truncate text-[11px] italic text-muted-foreground">
+                        {truncate(d.abstract, 120)}
+                      </p>
+                    ) : null}
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => openSaved(d.id)}
+                    disabled={busy}
+                    title="Open in editor"
+                  >
+                    <FolderOpen className="mr-2 h-3 w-3" />
+                    Open
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => downloadSaved(d.id, d.filename)}
+                    title="Download .docx"
+                  >
+                    <Download className="mr-2 h-3 w-3" />
+                    .docx
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="text-destructive hover:text-destructive"
+                    onClick={() => deleteSaved(d.id, d.title)}
+                    disabled={deletingId === d.id}
+                    title="Delete"
+                  >
+                    {deletingId === d.id ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Trash2 className="h-4 w-4" />
+                    )}
+                  </Button>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+        )}
+      </section>
     </div>
   );
 }

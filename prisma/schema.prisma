@@ -88,6 +88,7 @@ model User {
   stories        Story[]   @relation("StoryAuthor")
   reviewed       Story[]   @relation("StoryReviewer")
   storyFolders   StoryFolder[]
+  translations   TranslatedDocument[]
   createdAt      DateTime  @default(now())
 
   @@index([role])
@@ -230,6 +231,30 @@ model TonePreset {
   isDefault    Boolean  @default(false)
   createdAt    DateTime @default(now())
   stories      Story[]
+  translations TranslatedDocument[]
+}
+
+// ─── Saved translated documents (the /translate tool history) ─────────────
+
+model TranslatedDocument {
+  id              String      @id @default(cuid())
+  ownerId         String
+  owner           User        @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  filename        String                                      // original uploaded filename
+  title           String                                      // editable title used in the .docx
+  originalText    String      @db.Text
+  translatedText  String      @db.Text
+  seoTitle        String?
+  seoDescription  String?
+  abstract        String?
+  originalChars   Int         @default(0)
+  translatedChars Int         @default(0)
+  tonePresetId    String?
+  tonePreset      TonePreset? @relation(fields: [tonePresetId], references: [id])
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  @@index([ownerId, createdAt])
 }
 
 // ─── Story folders (simple file-storage stories) ──────────────────────────
