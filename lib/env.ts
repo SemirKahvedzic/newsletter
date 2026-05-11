@@ -19,6 +19,8 @@ const schema = z.object({
 
   CRON_SECRET: z.string().min(8),
 
+  STORAGE_DIR: z.string().default("./storage"),
+
   NEXT_PUBLIC_APP_URL: z.string().url().default("http://localhost:3000"),
   NEXT_PUBLIC_SITE_URL: z.string().url().default("https://roarington.com"),
 

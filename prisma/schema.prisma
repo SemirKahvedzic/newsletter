@@ -72,6 +72,12 @@ enum ContentfulAction {
   ASSET_UPLOAD
 }
 
+enum StoryFileKind {
+  DOCUMENT
+  IMAGE
+  OTHER
+}
+
 // ─── Auth.js v5 ────────────────────────────────────────────────────────────
 
 model User {
@@ -91,6 +97,7 @@ model User {
   stories        Story[]   @relation("StoryAuthor")
   reviewed       Story[]   @relation("StoryReviewer")
   newsletters    Newsletter[]
+  storyFolders   StoryFolder[]
   createdAt      DateTime  @default(now())
 
   @@index([role])
@@ -293,4 +300,38 @@ model TonePreset {
   createdAt    DateTime @default(now())
   stories      Story[]
   newsletters  Newsletter[]
+}
+
+// ─── Story folders (simple file-storage stories) ──────────────────────────
+
+model StoryFolder {
+  id        String      @id @default(cuid())
+  name      String
+  slug      String      @unique
+  notes     String?     @db.Text
+  ownerId   String
+  owner     User        @relation(fields: [ownerId], references: [id])
+  files     StoryFile[]
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  @@index([ownerId, createdAt])
+}
+
+model StoryFile {
+  id           String        @id @default(cuid())
+  folderId     String
+  folder       StoryFolder   @relation(fields: [folderId], references: [id], onDelete: Cascade)
+  filename     String                                  // basename, e.g. "hero.jpg"
+  relativePath String                                  // path within the folder, e.g. "images/hero.jpg"
+  mime         String
+  bytes        Int
+  kind         StoryFileKind
+  storagePath  String                                  // path on disk relative to STORAGE_DIR
+  width        Int?                                    // images only
+  height       Int?
+  createdAt    DateTime      @default(now())
+
+  @@unique([folderId, relativePath])
+  @@index([folderId])
 }
