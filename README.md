@@ -1,27 +1,10 @@
-# Roarington Newsletter
+# Roarington Editorial Tools
 
-Admin app that automates Roarington's weekly automotive newsletter pipeline: Italian articles in, polished HTML newsletter out.
+Internal Roarington workspace with three quick-use tools for the editorial team:
 
-## Pipeline
-
-```
-Writer uploads IT article + images
-        │
-        ▼
-Claude translates IT → EN (luxury editorial tone)
-        │
-        ▼
-Sharp produces hero / optimized / thumbnail variants
-        │
-        ▼
-Editor approves → push entry to Contentful (content type: stories)
-        │
-        ▼ (after 5 approved + synced stories)
-Newsletter auto-generates: AI intro + per-story summaries
-        │
-        ▼
-Render React Email → preview → test send → schedule / send via Resend
-```
+- **Translate a document** — drop an Italian .docx/.txt/.md, get an English Word document back along with auto-generated SEO title, SEO description, and a ≤150-char abstract.
+- **Optimise images** — drop one or many images, get quality-preserving compression, format conversion (JPEG/PNG/WebP/AVIF), resize and crop. Per-image download or bulk ZIP.
+- **Story folders** — drop a folder of files (document + images) for a story; download as ZIP or delete later.
 
 ## Tech
 
@@ -29,12 +12,9 @@ Render React Email → preview → test send → schedule / send via Resend
 - **TailwindCSS** + **shadcn/ui** + `next-themes`
 - **PostgreSQL** + **Prisma**
 - **Auth.js v5** (email + password, bcrypt-hashed)
-- **Claude** (`claude-sonnet-4-6`) via `@anthropic-ai/sdk`, prompt caching enabled
-- **Contentful Management SDK** (single source of truth for assets + entries)
-- **Sharp** for image variants
-- **Resend** + **React Email** for newsletter delivery
-- **@dnd-kit** for drag-and-drop newsletter reordering
-- **Monaco** for raw HTML editing
+- **Claude** (`claude-sonnet-4-6`) via `@anthropic-ai/sdk`, prompt caching on system prompts
+- **Sharp** for image processing; **mammoth** + **docx** for Word import/export
+- **react-image-crop**, **jszip** in the browser
 
 ## Setup
 
@@ -70,44 +50,20 @@ Visit http://localhost:3000 and sign in with one of the seeded accounts:
 The admin is **protected** — it cannot be deleted and its role cannot be downgraded. Only the admin can invite or remove other users (via `/users`).
 
 Roles:
-- **Admin** — everything, including user management, settings, and irreversible deletes.
-- **Manager** — full editorial workflow (upload, translate, approve, sync, compose, send newsletter). Cannot manage users.
-
-## Contentful setup
-
-The app expects a `stories` content type with these fields:
-
-| Field id     | Type            | Notes                  |
-| ------------ | --------------- | ---------------------- |
-| title        | Symbol          | localized (it, en)     |
-| subtitle     | Symbol          | localized              |
-| slug         | Symbol          |                        |
-| excerpt      | Text            | localized              |
-| body         | Text (long)     | localized              |
-| heroImage    | Link → Asset    |                        |
-| gallery      | Array → Asset   |                        |
-| author       | Symbol          |                        |
-| publishDate  | Date            |                        |
-| category     | Symbol          |                        |
-
-Create it in the Contentful UI before the first sync.
+- **Admin** — everything, including user management and settings.
+- **Manager** — full access to the tools (translate, images, stories). Cannot manage users.
 
 ## Scripts
 
 - `npm run dev` — Next.js dev server
 - `npm run db:migrate` — Apply Prisma migrations
-- `npm run db:seed` — Seed admin + tone presets + demo stories
+- `npm run db:seed` — Seed admin + tone presets
 - `npm run db:studio` — Prisma Studio
-- `npm run email:dev` — React Email preview server (port 3001)
 - `npm run typecheck` — TS check, no emit
 - `npm run lint` — ESLint
 
 ## Deployment (Vercel)
 
-- Add all env vars from `.env.example` in Vercel dashboard
-- `vercel.json` declares two cron schedules (scheduled-send dispatcher + weekly newsletter check)
-- Image routes use Node runtime (Sharp incompatible with Edge)
-
-## Project layout
-
-See [plan file](C:\Users\User\.claude\plans\build-me-a-production-ready-structured-newell.md) for the full architecture.
+- Add env vars from `.env.example` in the Vercel dashboard
+- Image and document routes use the Node runtime (`runtime = 'nodejs'`); Sharp/Mammoth/docx are not Edge-compatible
+- Story-folder uploads write to the local filesystem (`STORAGE_DIR`). On Vercel, swap this for Vercel Blob, S3, or similar — see `lib/services/storage.service.ts`

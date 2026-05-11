@@ -31,7 +31,7 @@ type UserRow = {
   protected: boolean;
   createdAt: Date;
   invitedBy: { email: string; name: string | null } | null;
-  _count: { stories: number; newsletters: number };
+  _count: { stories: number; storyFolders: number };
 };
 
 type Props = { initialUsers: UserRow[]; currentUserId: string };
@@ -145,7 +145,7 @@ export function UsersClient({ initialUsers, currentUserId }: Props) {
                     {u.invitedBy?.email ?? "—"}
                   </TableCell>
                   <TableCell className="text-xs text-muted-foreground">
-                    {u._count.stories} stories · {u._count.newsletters} issues
+                    {u._count.storyFolders} folder{u._count.storyFolders === 1 ? "" : "s"}
                   </TableCell>
                   <TableCell className="text-xs text-muted-foreground">{formatDate(u.createdAt)}</TableCell>
                   <TableCell className="text-right">

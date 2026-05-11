@@ -1,6 +1,1 @@
-{
-  "crons": [
-    { "path": "/api/cron/dispatch-scheduled", "schedule": "*/15 * * * *" },
-    { "path": "/api/cron/check-newsletter", "schedule": "0 9 * * SUN" }
-  ]
-}
+{}

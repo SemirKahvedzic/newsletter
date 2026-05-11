@@ -1,4 +1,4 @@
-import { Role, StoryStatus, NewsletterStatus } from "@prisma/client";
+import { Role, StoryStatus } from "@prisma/client";
 
 export type Action =
   | "story:create"
@@ -10,13 +10,6 @@ export type Action =
   | "story:publish"
   | "story:archive"
   | "story:delete"
-  | "newsletter:create"
-  | "newsletter:edit"
-  | "newsletter:generate-ai"
-  | "newsletter:test-send"
-  | "newsletter:schedule"
-  | "newsletter:send"
-  | "newsletter:delete"
   | "settings:manage"
   | "user:manage";
 
@@ -32,13 +25,6 @@ const RULES: Record<Action, Role[]> = {
   "story:publish":           [Role.MANAGER, Role.ADMIN],
   "story:archive":           [Role.MANAGER, Role.ADMIN],
   "story:delete":            [Role.ADMIN],
-  "newsletter:create":       [Role.MANAGER, Role.ADMIN],
-  "newsletter:edit":         [Role.MANAGER, Role.ADMIN],
-  "newsletter:generate-ai":  [Role.MANAGER, Role.ADMIN],
-  "newsletter:test-send":    [Role.MANAGER, Role.ADMIN],
-  "newsletter:schedule":     [Role.MANAGER, Role.ADMIN],
-  "newsletter:send":         [Role.MANAGER, Role.ADMIN],
-  "newsletter:delete":       [Role.ADMIN],
   "settings:manage":         [Role.ADMIN],
   "user:manage":             [Role.ADMIN],
 };
@@ -73,15 +59,4 @@ export function canTransition(
 
 export function nextStoryStatus(transition: keyof typeof STORY_TRANSITIONS): StoryStatus {
   return STORY_TRANSITIONS[transition].to;
-}
-
-// ── Newsletter state transitions ──────────────────────────────────────────
-export function canSendNewsletter(role: Role | undefined, status: NewsletterStatus): boolean {
-  if (status !== NewsletterStatus.DRAFT && status !== NewsletterStatus.SCHEDULED) return false;
-  return can(role, "newsletter:send");
-}
-
-export function canScheduleNewsletter(role: Role | undefined, status: NewsletterStatus): boolean {
-  if (status !== NewsletterStatus.DRAFT) return false;
-  return can(role, "newsletter:schedule");
 }

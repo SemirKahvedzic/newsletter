@@ -12,8 +12,7 @@
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:seed": "tsx prisma/seed.ts",
-    "db:studio": "prisma studio",
-    "email:dev": "email dev --dir emails --port 3001"
+    "db:studio": "prisma studio"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
@@ -38,8 +37,6 @@
     "@radix-ui/react-tabs": "^1.1.1",
     "@radix-ui/react-toast": "^1.2.2",
     "@radix-ui/react-tooltip": "^1.1.4",
-    "@react-email/components": "^0.0.31",
-    "@react-email/render": "^1.0.3",
     "bcryptjs": "^2.4.3",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
@@ -55,10 +52,8 @@
     "pino": "^9.5.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "react-email": "^3.0.2",
     "react-hook-form": "^7.53.2",
     "react-image-crop": "^11.0.10",
-    "resend": "^4.0.1",
     "sharp": "^0.33.5",
     "sonner": "^1.7.0",
     "tailwind-merge": "^2.5.4",

@@ -21,7 +21,7 @@ export async function GET() {
       createdAt: true,
       emailVerified: true,
       invitedBy: { select: { email: true, name: true } },
-      _count: { select: { stories: true, newsletters: true } },
+      _count: { select: { stories: true, storyFolders: true } },
     },
   });
 

@@ -13,16 +13,7 @@ const schema = z.object({
   CONTENTFUL_ENVIRONMENT: z.string().default("master"),
   CONTENTFUL_MANAGEMENT_TOKEN: z.string().min(1),
 
-  RESEND_API_KEY: z.string().min(1),
-  RESEND_FROM_EMAIL: z.string().email().default("newsletter@roarington.com"),
-  RESEND_WEBHOOK_SECRET: z.string().optional(),
-
-  CRON_SECRET: z.string().min(8),
-
   STORAGE_DIR: z.string().default("./storage"),
-
-  NEXT_PUBLIC_APP_URL: z.string().url().default("http://localhost:3000"),
-  NEXT_PUBLIC_SITE_URL: z.string().url().default("https://roarington.com"),
 
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
 });

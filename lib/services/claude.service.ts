@@ -5,8 +5,6 @@ import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { getTonePrompt } from "@/lib/prompts/tones";
 import { TRANSLATE_SYSTEM, buildTranslateUserMessage } from "@/lib/prompts/translate";
-import { SUMMARIZE_SYSTEM, buildSummarizeUserMessage } from "@/lib/prompts/summarize";
-import { INTRO_SYSTEM, buildIntroUserMessage } from "@/lib/prompts/intro";
 import { EXCERPT_SYSTEM, buildExcerptUserMessage } from "@/lib/prompts/excerpt";
 import { TRANSLATE_RAW_SYSTEM, buildTranslateRawUserMessage } from "@/lib/prompts/translateRaw";
 import { SEO_META_SYSTEM, buildSeoMetaUserMessage } from "@/lib/prompts/seoMeta";
@@ -19,7 +17,6 @@ type CallParams = {
   maxTokens: number;
   type: AIGenerationType;
   storyId?: string | null;
-  newsletterId?: string | null;
   tonePresetName?: string | null;
   expectJson?: boolean;
 };
@@ -30,7 +27,6 @@ async function callClaude(params: CallParams): Promise<{ text: string; raw: Anth
     data: {
       type: params.type,
       storyId: params.storyId ?? undefined,
-      newsletterId: params.newsletterId ?? undefined,
       model: env.CLAUDE_MODEL,
       tonePreset: params.tonePresetName ?? undefined,
       input: params.userMessage,
@@ -132,50 +128,6 @@ export async function translateStory(input: {
     expectJson: true,
   });
   return parseJson<TranslationResult>(text);
-}
-
-export async function summarizeStory(input: {
-  storyId?: string | null;
-  newsletterId?: string | null;
-  titleEn: string;
-  bodyEn: string;
-  maxWords?: number;
-  tonePresetId?: string | null;
-}): Promise<string> {
-  const tone = await getTonePrompt(input.tonePresetId);
-  const system = `${SUMMARIZE_SYSTEM}\n\nTONE PRESET — ${tone.name}:\n${tone.systemPrompt}`;
-  const { text } = await callClaude({
-    systemPrompt: system,
-    userMessage: buildSummarizeUserMessage(input),
-    maxTokens: 400,
-    type: AIGenerationType.SUMMARY,
-    storyId: input.storyId,
-    newsletterId: input.newsletterId,
-    tonePresetName: tone.name,
-  });
-  return text.trim();
-}
-
-export type IntroResult = { introEn: string; introIt: string };
-
-export async function generateNewsletterIntro(input: {
-  newsletterId: string;
-  issueNumber?: number;
-  stories: { titleEn: string; excerptEn?: string | null }[];
-  tonePresetId?: string | null;
-}): Promise<IntroResult> {
-  const tone = await getTonePrompt(input.tonePresetId);
-  const system = `${INTRO_SYSTEM}\n\nTONE PRESET — ${tone.name}:\n${tone.systemPrompt}`;
-  const { text } = await callClaude({
-    systemPrompt: system,
-    userMessage: buildIntroUserMessage(input),
-    maxTokens: 1200,
-    type: AIGenerationType.INTRO,
-    newsletterId: input.newsletterId,
-    tonePresetName: tone.name,
-    expectJson: true,
-  });
-  return parseJson<IntroResult>(text);
 }
 
 /**

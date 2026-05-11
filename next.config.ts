@@ -10,7 +10,7 @@ const nextConfig: NextConfig = {
       { protocol: "https", hostname: "downloads.ctfassets.net" },
     ],
   },
-  serverExternalPackages: ["sharp", "@react-email/render", "pino", "@anthropic-ai/sdk", "bcryptjs", "mammoth", "docx"],
+  serverExternalPackages: ["sharp", "pino", "@anthropic-ai/sdk", "bcryptjs", "mammoth", "docx"],
 };
 
 export default nextConfig;

@@ -65,7 +65,7 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
     await db.$transaction([
       db.story.updateMany({ where: { authorId: id }, data: { authorId: session.user.id } }),
       db.story.updateMany({ where: { reviewerId: id }, data: { reviewerId: session.user.id } }),
-      db.newsletter.updateMany({ where: { createdById: id }, data: { createdById: session.user.id } }),
+      db.storyFolder.updateMany({ where: { ownerId: id }, data: { ownerId: session.user.id } }),
       db.user.update({ where: { id }, data: { invitedById: null } }),
       db.user.updateMany({ where: { invitedById: id }, data: { invitedById: null } }),
       db.user.delete({ where: { id } }),

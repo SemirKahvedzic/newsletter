@@ -19,7 +19,7 @@ export default async function UsersPage() {
       protected: true,
       createdAt: true,
       invitedBy: { select: { email: true, name: true } },
-      _count: { select: { stories: true, newsletters: true } },
+      _count: { select: { stories: true, storyFolders: true } },
     },
   });
 

@@ -5,8 +5,6 @@ import { TonePresetEditor } from "./TonePresetEditor";
 
 export default async function SettingsPage() {
   const tonePresets = await db.tonePreset.findMany({ orderBy: { isDefault: "desc" } });
-  const subscriberCount = await db.newsletterSubscriber.count({ where: { confirmed: true } });
-  const userCount = await db.user.count();
 
   return (
     <div className="space-y-6">
@@ -19,7 +17,6 @@ export default async function SettingsPage() {
         <TabsList>
           <TabsTrigger value="tone">Tone presets</TabsTrigger>
           <TabsTrigger value="brand">Brand</TabsTrigger>
-          <TabsTrigger value="email">Email</TabsTrigger>
         </TabsList>
 
         <TabsContent value="tone">
@@ -27,7 +24,7 @@ export default async function SettingsPage() {
             <CardHeader>
               <CardTitle>AI tone presets</CardTitle>
               <CardDescription>
-                System prompts used as the cached prefix on every Claude call. Edit carefully — these shape the voice across all generated copy.
+                System prompts used as the cached prefix on every Claude call. Edit carefully — these shape the voice across translations, SEO, and abstracts.
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -44,7 +41,7 @@ export default async function SettingsPage() {
             </CardHeader>
             <CardContent className="space-y-3 text-sm">
               <p className="text-muted-foreground">
-                Tokens currently live in <code>tailwind.config.ts</code> and <code>emails/tokens.ts</code>. Future enhancement: surface here for non-engineer editing.
+                Tokens currently live in <code>tailwind.config.ts</code>. Future enhancement: surface here for non-engineer editing.
               </p>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                 {[
@@ -67,30 +64,7 @@ export default async function SettingsPage() {
             </CardContent>
           </Card>
         </TabsContent>
-
-        <TabsContent value="email">
-          <Card>
-            <CardHeader>
-              <CardTitle>Email delivery</CardTitle>
-              <CardDescription>Resend connection and audience.</CardDescription>
-            </CardHeader>
-            <CardContent className="grid gap-3 sm:grid-cols-3">
-              <Stat label="Confirmed subscribers" value={subscriberCount} />
-              <Stat label="Team members" value={userCount} />
-              <Stat label="From address" value={process.env.RESEND_FROM_EMAIL ?? "—"} />
-            </CardContent>
-          </Card>
-        </TabsContent>
       </Tabs>
-    </div>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: string | number }) {
-  return (
-    <div className="rounded-sm border bg-card p-4">
-      <p className="eyebrow">{label}</p>
-      <p className="mt-1 font-display text-2xl">{value}</p>
     </div>
   );
 }
