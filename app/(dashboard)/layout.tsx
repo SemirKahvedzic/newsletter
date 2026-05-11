@@ -1,0 +1,59 @@
+import { redirect } from "next/navigation";
+import Link from "next/link";
+import { auth, signOut } from "@/lib/auth";
+import { Sidebar } from "@/components/nav/Sidebar";
+import { ThemeToggle } from "@/components/shared/ThemeToggle";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+
+export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
+  const session = await auth();
+  if (!session?.user) redirect("/login");
+
+  return (
+    <div className="min-h-screen bg-background">
+      <div className="grid grid-cols-1 md:grid-cols-[240px_1fr]">
+        <aside className="hidden border-r bg-card md:flex md:flex-col md:min-h-screen">
+          <div className="border-b p-6">
+            <Link href="/" className="block">
+              <p className="eyebrow">Editorial</p>
+              <h1 className="font-display text-xl tracking-tight">Roarington</h1>
+            </Link>
+          </div>
+          <div className="flex-1 overflow-auto">
+            <Sidebar role={session.user.role} />
+          </div>
+          <div className="border-t p-4 text-xs">
+            <p className="truncate font-medium">{session.user.name ?? session.user.email}</p>
+            <p className="mt-1 flex items-center gap-2 text-muted-foreground">
+              <Badge variant="outline">{session.user.role.toLowerCase()}</Badge>
+            </p>
+            <form
+              action={async () => {
+                "use server";
+                await signOut({ redirectTo: "/login" });
+              }}
+              className="mt-3"
+            >
+              <Button type="submit" variant="ghost" size="sm" className="w-full justify-start px-0 text-xs text-muted-foreground hover:bg-transparent hover:text-foreground">
+                Sign out
+              </Button>
+            </form>
+          </div>
+        </aside>
+
+        <div className="flex min-h-screen flex-col">
+          <header className="flex h-14 items-center justify-between border-b bg-card px-6">
+            <div className="md:hidden">
+              <Link href="/" className="font-display text-lg tracking-tight">Roarington</Link>
+            </div>
+            <div className="ml-auto flex items-center gap-2">
+              <ThemeToggle />
+            </div>
+          </header>
+          <main className="flex-1 p-6 md:p-8 lg:p-10">{children}</main>
+        </div>
+      </div>
+    </div>
+  );
+}

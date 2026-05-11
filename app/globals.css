@@ -1,0 +1,67 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 36 24% 96%;
+    --foreground: 240 6% 5%;
+    --card: 0 0% 100%;
+    --card-foreground: 240 6% 5%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 240 6% 5%;
+    --primary: 240 6% 5%;
+    --primary-foreground: 36 24% 96%;
+    --secondary: 35 22% 92%;
+    --secondary-foreground: 240 6% 5%;
+    --muted: 35 22% 92%;
+    --muted-foreground: 240 4% 36%;
+    --accent: 41 47% 60%;
+    --accent-foreground: 240 6% 5%;
+    --destructive: 0 70% 38%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 35 18% 87%;
+    --input: 35 18% 87%;
+    --ring: 41 47% 60%;
+    --radius: 0.25rem;
+  }
+
+  .dark {
+    --background: 240 5% 9%;
+    --foreground: 36 14% 92%;
+    --card: 240 4% 12%;
+    --card-foreground: 36 14% 92%;
+    --popover: 240 4% 12%;
+    --popover-foreground: 36 14% 92%;
+    --primary: 36 14% 92%;
+    --primary-foreground: 240 5% 9%;
+    --secondary: 240 4% 16%;
+    --secondary-foreground: 36 14% 92%;
+    --muted: 240 4% 16%;
+    --muted-foreground: 240 5% 65%;
+    --accent: 41 40% 55%;
+    --accent-foreground: 240 6% 5%;
+    --destructive: 0 60% 50%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 240 4% 20%;
+    --input: 240 4% 20%;
+    --ring: 41 40% 55%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-feature-settings: "rlig" 1, "calt" 1, "ss01" 1;
+  }
+  h1, h2, h3, h4 {
+    @apply font-display tracking-tight;
+  }
+}
+
+.eyebrow {
+  @apply font-sans text-[11px] uppercase tracking-[0.22em] text-muted-foreground;
+}
