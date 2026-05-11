@@ -4,8 +4,6 @@ import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { getTonePrompt } from "@/lib/prompts/tones";
-import { TRANSLATE_SYSTEM, buildTranslateUserMessage } from "@/lib/prompts/translate";
-import { EXCERPT_SYSTEM, buildExcerptUserMessage } from "@/lib/prompts/excerpt";
 import { TRANSLATE_RAW_SYSTEM, buildTranslateRawUserMessage } from "@/lib/prompts/translateRaw";
 import { SEO_META_SYSTEM, buildSeoMetaUserMessage } from "@/lib/prompts/seoMeta";
 
@@ -102,34 +100,6 @@ function parseJson<T>(text: string): T {
 // Public API
 // ────────────────────────────────────────────────────────────────────────
 
-export type TranslationResult = {
-  titleEn: string;
-  subtitleEn: string | null;
-  bodyEn: string;
-  excerptEn: string;
-};
-
-export async function translateStory(input: {
-  storyId: string;
-  titleIt: string;
-  subtitleIt?: string | null;
-  bodyIt: string;
-  tonePresetId?: string | null;
-}): Promise<TranslationResult> {
-  const tone = await getTonePrompt(input.tonePresetId);
-  const system = `${TRANSLATE_SYSTEM}\n\nTONE PRESET — ${tone.name}:\n${tone.systemPrompt}`;
-  const { text } = await callClaude({
-    systemPrompt: system,
-    userMessage: buildTranslateUserMessage(input),
-    maxTokens: 4096,
-    type: AIGenerationType.TRANSLATION,
-    storyId: input.storyId,
-    tonePresetName: tone.name,
-    expectJson: true,
-  });
-  return parseJson<TranslationResult>(text);
-}
-
 /**
  * Translate a freeform Italian document to English. Returns plain text with
  * paragraph breaks preserved. No structure parsing — output is what Claude wrote.
@@ -205,22 +175,3 @@ function clampLine(value: string, limit: number): string {
   return sliced.replace(/[,;:.\s]+$/, "");
 }
 
-export async function generateExcerpt(input: {
-  storyId?: string | null;
-  locale: "it" | "en";
-  titleEn?: string;
-  body: string;
-  tonePresetId?: string | null;
-}): Promise<string> {
-  const tone = await getTonePrompt(input.tonePresetId);
-  const system = `${EXCERPT_SYSTEM}\n\nTONE PRESET — ${tone.name}:\n${tone.systemPrompt}`;
-  const { text } = await callClaude({
-    systemPrompt: system,
-    userMessage: buildExcerptUserMessage(input),
-    maxTokens: 200,
-    type: AIGenerationType.EXCERPT,
-    storyId: input.storyId,
-    tonePresetName: tone.name,
-  });
-  return text.trim().replace(/^["']|["']$/g, "");
-}

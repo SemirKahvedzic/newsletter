@@ -40,7 +40,6 @@
     "bcryptjs": "^2.4.3",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
-    "contentful-management": "^11.42.0",
     "date-fns": "^4.1.0",
     "docx": "^9.6.1",
     "jszip": "^3.10.1",
