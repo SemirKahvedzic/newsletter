@@ -22,6 +22,11 @@ export default async function TranslatePage() {
         originalChars: true,
         translatedChars: true,
         createdAt: true,
+        newsletterItems: {
+          select: {
+            newsletter: { select: { id: true, title: true } },
+          },
+        },
       },
     }),
   ]);
@@ -36,6 +41,9 @@ export default async function TranslatePage() {
     originalChars: d.originalChars,
     translatedChars: d.translatedChars,
     createdAt: d.createdAt.toISOString(),
+    newsletters: d.newsletterItems
+      .map((it) => it.newsletter)
+      .filter((n): n is { id: string; title: string } => n !== null),
   }));
 
   return (

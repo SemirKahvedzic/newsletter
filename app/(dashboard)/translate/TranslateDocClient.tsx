@@ -1,15 +1,17 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
+  Calendar,
   Copy,
   Download,
   FileText,
   FileUp,
   FolderOpen,
   Loader2,
+  Mail,
   RefreshCw,
   Save,
   Sparkles,
@@ -45,6 +47,7 @@ export type SavedDoc = {
   originalChars: number;
   translatedChars: number;
   createdAt: string;
+  newsletters: { id: string; title: string }[];
 };
 
 type Props = { tonePresets: TonePreset[]; savedDocs: SavedDoc[] };
@@ -509,83 +512,206 @@ export function TranslateDocClient({ tonePresets, savedDocs }: Props) {
       )}
 
       {/* ── Saved translations list ──────────────────────────────────── */}
-      <section className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="font-display text-xl tracking-tight">Saved translations</h2>
+      <SavedDocsSection
+        savedDocs={savedDocs}
+        savedId={savedId}
+        busy={busy}
+        deletingId={deletingId}
+        onOpen={openSaved}
+        onDownload={downloadSaved}
+        onDelete={deleteSaved}
+      />
+    </div>
+  );
+}
+
+// ─── Saved docs list with newsletter grouping ──────────────────────────────
+
+function SavedDocsSection({
+  savedDocs,
+  savedId,
+  busy,
+  deletingId,
+  onOpen,
+  onDownload,
+  onDelete,
+}: {
+  savedDocs: SavedDoc[];
+  savedId: string | null;
+  busy: boolean;
+  deletingId: string | null;
+  onOpen: (id: string) => void;
+  onDownload: (id: string, filename: string) => void;
+  onDelete: (id: string, title: string) => void;
+}) {
+  const [groupBy, setGroupBy] = useState<"date" | "newsletter">("date");
+
+  const grouped = useMemo(() => {
+    if (groupBy !== "newsletter") return null;
+    const byNewsletter = new Map<string, { id: string; title: string; docs: SavedDoc[] }>();
+    const orphans: SavedDoc[] = [];
+    for (const d of savedDocs) {
+      if (d.newsletters.length === 0) {
+        orphans.push(d);
+        continue;
+      }
+      for (const n of d.newsletters) {
+        const existing = byNewsletter.get(n.id);
+        if (existing) existing.docs.push(d);
+        else byNewsletter.set(n.id, { id: n.id, title: n.title, docs: [d] });
+      }
+    }
+    const groups = Array.from(byNewsletter.values()).sort((a, b) =>
+      a.title.localeCompare(b.title),
+    );
+    return { groups, orphans };
+  }, [groupBy, savedDocs]);
+
+  const renderRow = (d: SavedDoc, showChips = true) => (
+    <div
+      key={d.id}
+      className={cn(
+        "flex items-center gap-3 px-4 py-3 transition-colors",
+        savedId === d.id ? "bg-champagne/10" : "",
+      )}
+    >
+      <FileText className="h-4 w-4 text-muted-foreground" strokeWidth={1.5} />
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm font-medium">{d.title}</p>
+        <p className="truncate text-[11px] text-muted-foreground">
+          {d.filename} · {d.translatedChars.toLocaleString()} chars · {formatDate(d.createdAt)}
+        </p>
+        {showChips && d.newsletters.length > 0 ? (
+          <p className="mt-1 flex flex-wrap items-center gap-1">
+            {d.newsletters.map((n) => (
+              <span
+                key={n.id}
+                className="inline-flex items-center gap-1 rounded-sm bg-champagne/30 px-1.5 py-0.5 text-[10px] font-medium text-foreground"
+                title={`In newsletter: ${n.title}`}
+              >
+                <Mail className="h-2.5 w-2.5" strokeWidth={2} />
+                {truncate(n.title, 32)}
+              </span>
+            ))}
+          </p>
+        ) : null}
+        {d.abstract ? (
+          <p className="mt-1 truncate text-[11px] italic text-muted-foreground">
+            {truncate(d.abstract, 120)}
+          </p>
+        ) : null}
+      </div>
+      <Button
+        variant="ghost"
+        size="sm"
+        onClick={() => onOpen(d.id)}
+        disabled={busy}
+        title="Open in editor"
+      >
+        <FolderOpen className="mr-2 h-3 w-3" />
+        Open
+      </Button>
+      <Button
+        variant="ghost"
+        size="sm"
+        onClick={() => onDownload(d.id, d.filename)}
+        title="Download .docx"
+      >
+        <Download className="mr-2 h-3 w-3" />
+        .docx
+      </Button>
+      <Button
+        variant="ghost"
+        size="icon"
+        className="text-destructive hover:text-destructive"
+        onClick={() => onDelete(d.id, d.title)}
+        disabled={deletingId === d.id}
+        title="Delete"
+      >
+        {deletingId === d.id ? (
+          <Loader2 className="h-4 w-4 animate-spin" />
+        ) : (
+          <Trash2 className="h-4 w-4" />
+        )}
+      </Button>
+    </div>
+  );
+
+  return (
+    <section className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="font-display text-xl tracking-tight">Saved translations</h2>
+        <div className="flex items-center gap-3">
+          <div className="flex rounded-sm border bg-card p-0.5">
+            <button
+              type="button"
+              onClick={() => setGroupBy("date")}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-sm px-2.5 py-1 text-xs transition-colors",
+                groupBy === "date" ? "bg-secondary text-foreground" : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <Calendar className="h-3 w-3" strokeWidth={1.5} /> Date
+            </button>
+            <button
+              type="button"
+              onClick={() => setGroupBy("newsletter")}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-sm px-2.5 py-1 text-xs transition-colors",
+                groupBy === "newsletter" ? "bg-secondary text-foreground" : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <Mail className="h-3 w-3" strokeWidth={1.5} /> Newsletter
+            </button>
+          </div>
           <span className="text-xs text-muted-foreground">
             {savedDocs.length} document{savedDocs.length === 1 ? "" : "s"}
           </span>
         </div>
+      </div>
 
-        {savedDocs.length === 0 ? (
-          <Card>
-            <CardContent className="py-10 text-center text-sm text-muted-foreground">
-              Translate a document above and it'll appear here automatically.
-            </CardContent>
-          </Card>
-        ) : (
-          <Card>
-            <CardContent className="divide-y p-0">
-              {savedDocs.map((d) => (
-                <div
-                  key={d.id}
-                  className={cn(
-                    "flex items-center gap-3 px-4 py-3 transition-colors",
-                    savedId === d.id ? "bg-champagne/10" : ""
-                  )}
-                >
-                  <FileText className="h-4 w-4 text-muted-foreground" strokeWidth={1.5} />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium">{d.title}</p>
-                    <p className="truncate text-[11px] text-muted-foreground">
-                      {d.filename} · {d.translatedChars.toLocaleString()} chars · {formatDate(d.createdAt)}
-                    </p>
-                    {d.abstract ? (
-                      <p className="mt-1 truncate text-[11px] italic text-muted-foreground">
-                        {truncate(d.abstract, 120)}
-                      </p>
-                    ) : null}
-                  </div>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => openSaved(d.id)}
-                    disabled={busy}
-                    title="Open in editor"
-                  >
-                    <FolderOpen className="mr-2 h-3 w-3" />
-                    Open
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => downloadSaved(d.id, d.filename)}
-                    title="Download .docx"
-                  >
-                    <Download className="mr-2 h-3 w-3" />
-                    .docx
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="text-destructive hover:text-destructive"
-                    onClick={() => deleteSaved(d.id, d.title)}
-                    disabled={deletingId === d.id}
-                    title="Delete"
-                  >
-                    {deletingId === d.id ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <Trash2 className="h-4 w-4" />
-                    )}
-                  </Button>
-                </div>
-              ))}
-            </CardContent>
-          </Card>
-        )}
-      </section>
-    </div>
+      {savedDocs.length === 0 ? (
+        <Card>
+          <CardContent className="py-10 text-center text-sm text-muted-foreground">
+            Translate a document above and it'll appear here automatically.
+          </CardContent>
+        </Card>
+      ) : groupBy === "date" || !grouped ? (
+        <Card>
+          <CardContent className="divide-y p-0">{savedDocs.map((d) => renderRow(d))}</CardContent>
+        </Card>
+      ) : (
+        <div className="space-y-4">
+          {grouped.groups.map((g) => (
+            <div key={g.id} className="space-y-2">
+              <p className="flex items-center gap-2 text-xs uppercase tracking-wider text-muted-foreground">
+                <Mail className="h-3 w-3" strokeWidth={1.5} />
+                {g.title}
+                <span className="text-foreground/40">·</span>
+                <span className="font-mono tabular-nums">{g.docs.length}</span>
+              </p>
+              <Card>
+                <CardContent className="divide-y p-0">
+                  {g.docs.map((d) => renderRow(d, false))}
+                </CardContent>
+              </Card>
+            </div>
+          ))}
+          {grouped.orphans.length > 0 ? (
+            <div className="space-y-2">
+              <p className="text-xs uppercase tracking-wider text-muted-foreground">
+                Not in any newsletter · {grouped.orphans.length}
+              </p>
+              <Card>
+                <CardContent className="divide-y p-0">
+                  {grouped.orphans.map((d) => renderRow(d, false))}
+                </CardContent>
+              </Card>
+            </div>
+          ) : null}
+        </div>
+      )}
+    </section>
   );
 }
 
