@@ -6,6 +6,11 @@ import { logger } from "@/lib/logger";
 import { getTonePrompt } from "@/lib/prompts/tones";
 import { TRANSLATE_RAW_SYSTEM, buildTranslateRawUserMessage } from "@/lib/prompts/translateRaw";
 import { SEO_META_SYSTEM, buildSeoMetaUserMessage } from "@/lib/prompts/seoMeta";
+import {
+  NEWSLETTER_SYSTEM,
+  buildNewsletterUserMessage,
+  type NewsletterSourceArticle,
+} from "@/lib/prompts/newsletter";
 
 const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
 
@@ -161,6 +166,60 @@ export async function generateSeoMeta(input: {
     seoTitle: clampLine(raw.seoTitle, SEO_TITLE_LIMIT),
     seoDescription: clampLine(raw.seoDescription, SEO_DESCRIPTION_LIMIT),
     abstract: clampLine(raw.abstract, ABSTRACT_LIMIT),
+  };
+}
+
+// ────────────────────────────────────────────────────────────────────────
+// Newsletter template generation
+// ────────────────────────────────────────────────────────────────────────
+
+const NEWSLETTER_INTRO_LIMIT = 500;
+const NEWSLETTER_TITLE_LIMIT = 70;
+const NEWSLETTER_SUMMARY_LIMIT = 280;
+const NEWSLETTER_BUTTON_LIMIT = 25;
+
+export type NewsletterItemResult = {
+  title: string;
+  summary: string;
+  buttonText: string;
+};
+
+export type NewsletterTemplateResult = {
+  intro: string;
+  items: NewsletterItemResult[];
+};
+
+export async function generateNewsletterTemplate(input: {
+  articles: NewsletterSourceArticle[];
+  tonePresetId?: string | null;
+}): Promise<NewsletterTemplateResult> {
+  if (input.articles.length !== 5) {
+    throw new Error(`Newsletter requires exactly 5 articles; received ${input.articles.length}.`);
+  }
+
+  const tone = await getTonePrompt(input.tonePresetId);
+  const system = `${NEWSLETTER_SYSTEM}\n\nTONE PRESET — ${tone.name}:\n${tone.systemPrompt}`;
+
+  const { text } = await callClaude({
+    systemPrompt: system,
+    userMessage: buildNewsletterUserMessage(input.articles),
+    maxTokens: 1800,
+    type: AIGenerationType.INTRO,
+    tonePresetName: tone.name,
+    expectJson: true,
+  });
+
+  const raw = parseJson<NewsletterTemplateResult>(text);
+  if (!Array.isArray(raw.items) || raw.items.length !== 5) {
+    throw new Error("Model returned a newsletter without exactly five items.");
+  }
+  return {
+    intro: clampLine(raw.intro, NEWSLETTER_INTRO_LIMIT),
+    items: raw.items.map((it) => ({
+      title: clampLine(it.title, NEWSLETTER_TITLE_LIMIT),
+      summary: clampLine(it.summary, NEWSLETTER_SUMMARY_LIMIT),
+      buttonText: clampLine(it.buttonText, NEWSLETTER_BUTTON_LIMIT),
+    })),
   };
 }
 

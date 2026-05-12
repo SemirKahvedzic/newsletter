@@ -89,6 +89,7 @@ model User {
   reviewed       Story[]   @relation("StoryReviewer")
   storyFolders   StoryFolder[]
   translations   TranslatedDocument[]
+  newsletters    Newsletter[]
   createdAt      DateTime  @default(now())
 
   @@index([role])
@@ -232,6 +233,7 @@ model TonePreset {
   createdAt    DateTime @default(now())
   stories      Story[]
   translations TranslatedDocument[]
+  newsletters  Newsletter[]
 }
 
 // ─── Saved translated documents (the /translate tool history) ─────────────
@@ -251,10 +253,43 @@ model TranslatedDocument {
   translatedChars Int         @default(0)
   tonePresetId    String?
   tonePreset      TonePreset? @relation(fields: [tonePresetId], references: [id])
+  newsletterItems NewsletterItem[]
   createdAt       DateTime    @default(now())
   updatedAt       DateTime    @updatedAt
 
   @@index([ownerId, createdAt])
+}
+
+// ─── Newsletter (5 hand-picked translated docs → templated email) ─────────
+
+model Newsletter {
+  id           String           @id @default(cuid())
+  ownerId      String
+  owner        User             @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  title        String                                              // editable name, e.g. "Issue 19 — May"
+  intro        String           @db.Text                            // 3–5 sentence editorial intro
+  tonePresetId String?
+  tonePreset   TonePreset?      @relation(fields: [tonePresetId], references: [id])
+  items        NewsletterItem[]
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+
+  @@index([ownerId, createdAt])
+}
+
+model NewsletterItem {
+  id           String              @id @default(cuid())
+  newsletterId String
+  newsletter   Newsletter          @relation(fields: [newsletterId], references: [id], onDelete: Cascade)
+  // Snapshot reference; setNull preserves the newsletter even if source doc is deleted.
+  documentId   String?
+  document     TranslatedDocument? @relation(fields: [documentId], references: [id], onDelete: SetNull)
+  order        Int
+  title        String
+  summary      String              @db.Text
+  buttonText   String
+
+  @@index([newsletterId, order])
 }
 
 // ─── Story folders (simple file-storage stories) ──────────────────────────
