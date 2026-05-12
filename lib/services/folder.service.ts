@@ -25,47 +25,6 @@ export async function createFolder(input: { name: string; ownerId: string }) {
   });
 }
 
-/** Register a file that the client has already uploaded directly to Vercel Blob.
- *  `blobUrl` is the public URL returned by @vercel/blob/client.upload(). */
-export async function registerUploadedFile(input: {
-  folderId: string;
-  filename: string;
-  relativePath: string;
-  mime: string;
-  bytes: number;
-  blobUrl: string;
-  width?: number | null;
-  height?: number | null;
-}) {
-  const rel = storage.normaliseRelativePath(input.relativePath || input.filename);
-  const baseName = rel.split("/").pop()!;
-  const kind = classifyFile(baseName, input.mime);
-
-  return db.storyFile.upsert({
-    where: { folderId_relativePath: { folderId: input.folderId, relativePath: rel } },
-    update: {
-      filename: baseName,
-      mime: input.mime,
-      bytes: input.bytes,
-      kind,
-      storagePath: input.blobUrl,
-      width: input.width ?? null,
-      height: input.height ?? null,
-    },
-    create: {
-      folderId: input.folderId,
-      filename: baseName,
-      relativePath: rel,
-      mime: input.mime,
-      bytes: input.bytes,
-      kind,
-      storagePath: input.blobUrl,
-      width: input.width ?? null,
-      height: input.height ?? null,
-    },
-  });
-}
-
 export async function deleteFolder(folderId: string) {
   // Cascade in DB removes StoryFile rows; we also wipe the matching blobs.
   await db.storyFolder.delete({ where: { id: folderId } });

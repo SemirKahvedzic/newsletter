@@ -66,4 +66,4 @@ Roles:
 
 - Add env vars from `.env.example` in the Vercel dashboard
 - Image and document routes use the Node runtime (`runtime = 'nodejs'`); Sharp/Mammoth/docx are not Edge-compatible
-- Story-folder uploads go directly from the browser to Vercel Blob via `@vercel/blob/client`. Server only issues the upload token and registers file metadata. Set `BLOB_READ_WRITE_TOKEN` (auto-injected when a Blob store is linked in the Vercel dashboard).
+- Story-folder uploads go through the server (`POST /api/story-folders/[id]/files`), which forwards each file to Vercel Blob via `put()`. Max 4 MB per file (Vercel function body limit); the client uploads files one-by-one with 4-way concurrency. Set `BLOB_READ_WRITE_TOKEN` (auto-injected when a Blob store is linked in the Vercel dashboard).

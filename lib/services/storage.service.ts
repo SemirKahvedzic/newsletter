@@ -1,7 +1,6 @@
-import { put, del, list, type PutBlobResult } from "@vercel/blob";
+import { del, list } from "@vercel/blob";
 
-// Vercel Blob auto-reads BLOB_READ_WRITE_TOKEN from env; we still import env at the
-// top level elsewhere so missing tokens surface at boot rather than first upload.
+// Vercel Blob auto-reads BLOB_READ_WRITE_TOKEN from env.
 
 const FOLDER_PREFIX = "story-folders";
 
@@ -19,21 +18,6 @@ export function normaliseRelativePath(input: string): string {
 
 export function blobPathname(folderId: string, relativePath: string): string {
   return `${FOLDER_PREFIX}/${folderId}/${normaliseRelativePath(relativePath)}`;
-}
-
-/** Server-side upload of a small buffer (used for incidental writes only — the
- *  main client upload goes through @vercel/blob/client.upload). */
-export async function putBuffer(
-  folderId: string,
-  relativePath: string,
-  buffer: Buffer,
-  contentType: string,
-): Promise<PutBlobResult> {
-  return put(blobPathname(folderId, relativePath), buffer, {
-    access: "public",
-    contentType,
-    addRandomSuffix: true,
-  });
 }
 
 /** Fetch a blob by its public URL and return as a Buffer. */
@@ -64,10 +48,4 @@ export async function deleteFolderBlobs(folderId: string): Promise<void> {
     }
     cursor = page.cursor;
   } while (cursor);
-}
-
-/** The pathname prefix tokens are scoped to. Used by handleUpload to allow
- *  uploads only under a folder we control. */
-export function folderUploadPrefix(folderId: string): string {
-  return `${FOLDER_PREFIX}/${folderId}/`;
 }
