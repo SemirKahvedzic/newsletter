@@ -22,6 +22,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { formatDate } from "@/lib/utils";
+import { formatDistanceToNowStrict } from "date-fns";
 
 type UserRow = {
   id: string;
@@ -30,9 +31,44 @@ type UserRow = {
   role: Role;
   protected: boolean;
   createdAt: Date;
+  lastSeenAt: Date | null;
   invitedBy: { email: string; name: string | null } | null;
   _count: { stories: number; storyFolders: number };
 };
+
+const ONLINE_WINDOW_MS = 5 * 60 * 1000;
+
+function LastSeenCell({ lastSeenAt, isSelf }: { lastSeenAt: Date | null; isSelf: boolean }) {
+  if (isSelf) {
+    return (
+      <span className="inline-flex items-center gap-2 text-xs">
+        <span className="inline-block h-2 w-2 rounded-full bg-emerald-500" aria-hidden />
+        <span className="text-emerald-700 dark:text-emerald-400">Online now</span>
+      </span>
+    );
+  }
+  if (!lastSeenAt) {
+    return <span className="text-xs text-muted-foreground">Never</span>;
+  }
+  const ts = new Date(lastSeenAt).getTime();
+  const online = Date.now() - ts < ONLINE_WINDOW_MS;
+  if (online) {
+    return (
+      <span className="inline-flex items-center gap-2 text-xs">
+        <span className="inline-block h-2 w-2 rounded-full bg-emerald-500" aria-hidden />
+        <span className="text-emerald-700 dark:text-emerald-400">Online now</span>
+      </span>
+    );
+  }
+  return (
+    <span
+      className="text-xs text-muted-foreground"
+      title={new Date(lastSeenAt).toLocaleString()}
+    >
+      {formatDistanceToNowStrict(new Date(lastSeenAt), { addSuffix: true })}
+    </span>
+  );
+}
 
 type Props = { initialUsers: UserRow[]; currentUserId: string };
 
@@ -94,6 +130,7 @@ export function UsersClient({ initialUsers, currentUserId }: Props) {
             <TableRow>
               <TableHead>User</TableHead>
               <TableHead>Role</TableHead>
+              <TableHead>Last seen</TableHead>
               <TableHead>Invited by</TableHead>
               <TableHead>Activity</TableHead>
               <TableHead>Joined</TableHead>
@@ -140,6 +177,9 @@ export function UsersClient({ initialUsers, currentUserId }: Props) {
                         </SelectContent>
                       </Select>
                     )}
+                  </TableCell>
+                  <TableCell>
+                    <LastSeenCell lastSeenAt={u.lastSeenAt} isSelf={isSelf} />
                   </TableCell>
                   <TableCell className="text-xs text-muted-foreground">
                     {u.invitedBy?.email ?? "—"}

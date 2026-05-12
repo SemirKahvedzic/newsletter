@@ -90,6 +90,7 @@ model User {
   storyFolders   StoryFolder[]
   translations   TranslatedDocument[]
   newsletters    Newsletter[]
+  lastSeenAt     DateTime?
   createdAt      DateTime  @default(now())
 
   @@index([role])

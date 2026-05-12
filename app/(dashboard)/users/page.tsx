@@ -18,6 +18,7 @@ export default async function UsersPage() {
       role: true,
       protected: true,
       createdAt: true,
+      lastSeenAt: true,
       invitedBy: { select: { email: true, name: true } },
       _count: { select: { stories: true, storyFolders: true } },
     },

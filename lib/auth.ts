@@ -22,7 +22,11 @@ declare module "next-auth" {
   }
 }
 
-type AppJwt = { userId?: string; role?: Role; [key: string]: unknown };
+type AppJwt = { userId?: string; role?: Role; lastSeenWrittenAt?: number; [key: string]: unknown };
+
+// Debounce DB writes for lastSeenAt. Anything shorter trades DB load for resolution,
+// and the Users page bucket boundary is 5 min anyway ("online now" indicator).
+const LAST_SEEN_WRITE_INTERVAL_MS = 5 * 60 * 1000;
 
 const credentialsSchema = z.object({
   email: z.string().email(),
@@ -70,11 +74,30 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       if (user) {
         t.userId = user.id;
         t.role = (user as { role?: Role }).role;
+        t.lastSeenWrittenAt = 0; // force first write below
       }
       // On profile update, re-fetch role so demotions take effect within the JWT lifetime
       if (trigger === "update" && typeof t.userId === "string") {
         const fresh = await db.user.findUnique({ where: { id: t.userId } });
         if (fresh) t.role = fresh.role;
+      }
+
+      // Debounced lastSeenAt write — at most once per LAST_SEEN_WRITE_INTERVAL_MS
+      if (typeof t.userId === "string") {
+        const now = Date.now();
+        const last = typeof t.lastSeenWrittenAt === "number" ? t.lastSeenWrittenAt : 0;
+        if (now - last > LAST_SEEN_WRITE_INTERVAL_MS) {
+          try {
+            await db.user.update({
+              where: { id: t.userId },
+              data: { lastSeenAt: new Date(now) },
+            });
+            t.lastSeenWrittenAt = now;
+          } catch (err) {
+            // Don't break auth on a heartbeat failure (e.g. user was just deleted)
+            logger.warn({ err: err instanceof Error ? err.message : String(err), userId: t.userId }, "lastSeenAt update failed");
+          }
+        }
       }
       return t;
     },
