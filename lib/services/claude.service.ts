@@ -11,6 +11,11 @@ import {
   buildNewsletterUserMessage,
   type NewsletterSourceArticle,
 } from "@/lib/prompts/newsletter";
+import {
+  buildSocialSystem,
+  buildSocialUserMessage,
+  type SocialPlatform,
+} from "@/lib/prompts/social";
 
 const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
 
@@ -221,6 +226,58 @@ export async function generateNewsletterTemplate(input: {
       buttonText: clampLine(it.buttonText, NEWSLETTER_BUTTON_LIMIT),
     })),
   };
+}
+
+// ────────────────────────────────────────────────────────────────────────
+// Social posts (LinkedIn / Instagram / Facebook)
+// ────────────────────────────────────────────────────────────────────────
+
+export type SocialPlatformResult = {
+  body: string;
+  hashtags: string[];
+};
+
+export type SocialTemplateResult = Partial<Record<SocialPlatform, SocialPlatformResult>>;
+
+export async function generateSocialPosts(input: {
+  title: string;
+  body: string;
+  platforms: SocialPlatform[];
+  tonePresetId?: string | null;
+}): Promise<SocialTemplateResult> {
+  if (input.platforms.length === 0) {
+    throw new Error("Pick at least one platform.");
+  }
+
+  const tone = await getTonePrompt(input.tonePresetId);
+  const system = `${buildSocialSystem(input.platforms)}\n\nTONE PRESET — ${tone.name}:\n${tone.systemPrompt}`;
+
+  const { text } = await callClaude({
+    systemPrompt: system,
+    userMessage: buildSocialUserMessage({ title: input.title, body: input.body }),
+    maxTokens: 1600,
+    type: AIGenerationType.SUMMARY,
+    tonePresetName: tone.name,
+    expectJson: true,
+  });
+
+  const raw = parseJson<Record<string, { body?: string; hashtags?: string[] }>>(text);
+  const result: SocialTemplateResult = {};
+  for (const p of input.platforms) {
+    const entry = raw?.[p];
+    if (!entry || typeof entry.body !== "string" || !Array.isArray(entry.hashtags)) {
+      throw new Error(`Model response missing fields for "${p}".`);
+    }
+    result[p] = {
+      body: entry.body.trim(),
+      hashtags: entry.hashtags
+        .map((t) => String(t).trim())
+        .filter(Boolean)
+        .map((t) => (t.startsWith("#") ? t : `#${t}`))
+        .map((t) => t.replace(/\s+/g, "")),
+    };
+  }
+  return result;
 }
 
 function clampLine(value: string, limit: number): string {

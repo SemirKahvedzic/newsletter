@@ -90,6 +90,7 @@ model User {
   storyFolders   StoryFolder[]
   translations   TranslatedDocument[]
   newsletters    Newsletter[]
+  socialPosts    SocialPost[]
   lastSeenAt     DateTime?
   createdAt      DateTime  @default(now())
 
@@ -235,6 +236,7 @@ model TonePreset {
   stories      Story[]
   translations TranslatedDocument[]
   newsletters  Newsletter[]
+  socialPosts  SocialPost[]
 }
 
 // ─── Saved translated documents (the /translate tool history) ─────────────
@@ -255,6 +257,7 @@ model TranslatedDocument {
   tonePresetId    String?
   tonePreset      TonePreset? @relation(fields: [tonePresetId], references: [id])
   newsletterItems NewsletterItem[]
+  socialPosts     SocialPost[]
   createdAt       DateTime    @default(now())
   updatedAt       DateTime    @updatedAt
 
@@ -291,6 +294,34 @@ model NewsletterItem {
   buttonText   String
 
   @@index([newsletterId, order])
+}
+
+// ─── Social posts (per-translated-doc LinkedIn / Instagram / Facebook copy) ───
+
+model SocialPost {
+  id            String              @id @default(cuid())
+  ownerId       String
+  owner         User                @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  // Snapshot reference; SetNull preserves the post if source doc is deleted.
+  documentId    String?
+  document      TranslatedDocument? @relation(fields: [documentId], references: [id], onDelete: SetNull)
+  sourceTitle   String                                              // editable title for browsing the list
+
+  // Each platform is nullable so a post can target a subset of platforms.
+  // Tags stored as a space-separated string of "#Foo #Bar" for direct copy.
+  linkedinBody  String?             @db.Text
+  linkedinTags  String?
+  instagramBody String?             @db.Text
+  instagramTags String?
+  facebookBody  String?             @db.Text
+  facebookTags  String?
+
+  tonePresetId  String?
+  tonePreset    TonePreset?         @relation(fields: [tonePresetId], references: [id])
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+
+  @@index([ownerId, createdAt])
 }
 
 // ─── Story folders (simple file-storage stories) ──────────────────────────

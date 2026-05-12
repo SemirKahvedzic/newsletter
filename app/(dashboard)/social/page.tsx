@@ -1,0 +1,68 @@
+import { redirect } from "next/navigation";
+import { auth } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { SocialClient, type SavedSocialPost, type TranslatedDoc } from "./SocialClient";
+
+export default async function SocialPage() {
+  const session = await auth();
+  if (!session?.user) redirect("/login");
+
+  const [tonePresets, docs, posts] = await Promise.all([
+    db.tonePreset.findMany({ orderBy: { isDefault: "desc" } }),
+    db.translatedDocument.findMany({
+      where: { ownerId: session.user.id },
+      orderBy: { createdAt: "desc" },
+      select: {
+        id: true,
+        title: true,
+        filename: true,
+        abstract: true,
+        translatedChars: true,
+        createdAt: true,
+      },
+    }),
+    db.socialPost.findMany({
+      where: { ownerId: session.user.id },
+      orderBy: { createdAt: "desc" },
+      select: {
+        id: true,
+        sourceTitle: true,
+        linkedinBody: true,
+        instagramBody: true,
+        facebookBody: true,
+        createdAt: true,
+      },
+    }),
+  ]);
+
+  const availableDocs: TranslatedDoc[] = docs.map((d) => ({
+    id: d.id,
+    title: d.title,
+    filename: d.filename,
+    abstract: d.abstract,
+    translatedChars: d.translatedChars,
+    createdAt: d.createdAt.toISOString(),
+  }));
+
+  const saved: SavedSocialPost[] = posts.map((p) => ({
+    id: p.id,
+    sourceTitle: p.sourceTitle,
+    hasLinkedin: Boolean(p.linkedinBody),
+    hasInstagram: Boolean(p.instagramBody),
+    hasFacebook: Boolean(p.facebookBody),
+    createdAt: p.createdAt.toISOString(),
+  }));
+
+  return (
+    <div className="mx-auto max-w-5xl space-y-8">
+      <header>
+        <p className="eyebrow">Distribution</p>
+        <h1 className="font-display text-3xl tracking-tight">Social</h1>
+        <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
+          Pick a translated story, choose your platforms, and generate ready-to-paste posts for LinkedIn, Instagram, and Facebook — each with its own hashtag set.
+        </p>
+      </header>
+      <SocialClient tonePresets={tonePresets} docs={availableDocs} savedPosts={saved} />
+    </div>
+  );
+}
