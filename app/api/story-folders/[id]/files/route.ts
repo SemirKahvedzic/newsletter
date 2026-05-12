@@ -58,7 +58,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     const buffer = Buffer.from(await file.arrayBuffer());
 
     const blob = await put(blobPathname(folder.id, rel), buffer, {
-      access: "public",
+      access: "private",
       contentType: mime,
       addRandomSuffix: true,
     });

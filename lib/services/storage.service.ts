@@ -1,4 +1,4 @@
-import { del, list } from "@vercel/blob";
+import { del, get, list } from "@vercel/blob";
 
 // Vercel Blob auto-reads BLOB_READ_WRITE_TOKEN from env.
 
@@ -20,12 +20,29 @@ export function blobPathname(folderId: string, relativePath: string): string {
   return `${FOLDER_PREFIX}/${folderId}/${normaliseRelativePath(relativePath)}`;
 }
 
-/** Fetch a blob by its public URL and return as a Buffer. */
+/** Fetch a blob by URL (or pathname) from the private store and return as a Buffer. */
 export async function readFromUrl(url: string): Promise<Buffer> {
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`Blob fetch failed: ${res.status} ${res.statusText}`);
-  const arr = await res.arrayBuffer();
+  const result = await get(url, { access: "private" });
+  if (!result) throw new Error("Blob not found");
+  if (!result.stream) throw new Error("Blob has no body");
+  const arr = await new Response(result.stream).arrayBuffer();
   return Buffer.from(arr);
+}
+
+/** Open a private blob as a stream. Used to proxy file reads through our
+ *  authenticated route. Returns null if missing. */
+export async function openStream(url: string): Promise<{
+  stream: ReadableStream;
+  contentType: string | null;
+  size: number | null;
+} | null> {
+  const result = await get(url, { access: "private" });
+  if (!result || !result.stream) return null;
+  return {
+    stream: result.stream,
+    contentType: result.blob?.contentType ?? null,
+    size: result.blob?.size ?? null,
+  };
 }
 
 /** Delete a single blob by URL. Tolerant — missing blobs do not throw. */
