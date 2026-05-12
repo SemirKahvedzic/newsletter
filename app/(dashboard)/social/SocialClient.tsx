@@ -81,7 +81,7 @@ const PLATFORM_META: Record<
   linkedin: {
     label: "LinkedIn",
     Icon: Linkedin,
-    bodyHint: "Professional, considered. 600–1200 chars.",
+    bodyHint: "Professional, considered. 400–500 chars (hard cap 500).",
     tagsHint: "3–5 PascalCase tags, e.g. #LuxuryAutomotive #Ferrari",
   },
   instagram: {

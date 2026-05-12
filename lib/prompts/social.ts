@@ -2,9 +2,9 @@ export type SocialPlatform = "linkedin" | "instagram" | "facebook";
 
 const PLATFORM_RULES: Record<SocialPlatform, string> = {
   linkedin: `LINKEDIN
-- Tone: professional, considered, industry-insider. Open with a one-line hook that signals the angle, then 2–4 short paragraphs (single line breaks between).
-- Length: 600–1200 characters of body (excluding hashtags).
-- No emoji, no exclamation marks, no clickbait. Concrete detail over adjectives.
+- Tone: professional, considered, industry-insider. Open with a one-line hook that signals the angle, then 1–2 short paragraphs (single line breaks between).
+- Length: 400–500 characters of body (excluding hashtags). HARD CAP at 500.
+- No emoji, no exclamation marks, no clickbait. Concrete detail over adjectives. Tight, no filler.
 - Hashtags: EXACTLY 3–5, in PascalCase, automotive/luxury industry-relevant (e.g. "#LuxuryAutomotive", "#FerrariClassiche").`,
   instagram: `INSTAGRAM
 - Tone: editorial, story-driven, sensory. Lead with a vivid line.
