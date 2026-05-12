@@ -66,4 +66,4 @@ Roles:
 
 - Add env vars from `.env.example` in the Vercel dashboard
 - Image and document routes use the Node runtime (`runtime = 'nodejs'`); Sharp/Mammoth/docx are not Edge-compatible
-- Story-folder uploads write to the local filesystem (`STORAGE_DIR`). On Vercel, swap this for Vercel Blob, S3, or similar — see `lib/services/storage.service.ts`
+- Story-folder uploads go directly from the browser to Vercel Blob via `@vercel/blob/client`. Server only issues the upload token and registers file metadata. Set `BLOB_READ_WRITE_TOKEN` (auto-injected when a Blob store is linked in the Vercel dashboard).

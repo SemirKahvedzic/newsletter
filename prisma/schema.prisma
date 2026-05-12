@@ -349,7 +349,7 @@ model StoryFile {
   mime         String
   bytes        Int
   kind         StoryFileKind
-  storagePath  String                                  // path on disk relative to STORAGE_DIR
+  storagePath  String                                  // Vercel Blob public URL
   width        Int?                                    // images only
   height       Int?
   createdAt    DateTime      @default(now())

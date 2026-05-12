@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import { upload } from "@vercel/blob/client";
 import { Download, FileText, FolderUp, Image as ImageIcon, Loader2, Trash2, Upload } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -37,6 +38,7 @@ export function StoriesClient({ initialFolders }: Props) {
   const [staged, setStaged] = useState<{ name: string; files: ScannedFile[] } | null>(null);
   const [stagedName, setStagedName] = useState("");
   const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<{ done: number; total: number } | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
 
@@ -113,7 +115,7 @@ export function StoriesClient({ initialFolders }: Props) {
 
   // ── Upload ─────────────────────────────────────────────────────────────
 
-  async function upload() {
+  async function startUpload() {
     if (!staged) return;
     const name = stagedName.trim();
     if (!name) {
@@ -121,24 +123,88 @@ export function StoriesClient({ initialFolders }: Props) {
       return;
     }
     setUploading(true);
+    setUploadProgress({ done: 0, total: staged.files.length });
+
+    let folderId: string | null = null;
     try {
-      const fd = new FormData();
-      fd.append("folderName", name);
-      for (const { file, path } of staged.files) {
-        fd.append("files", file);
-        fd.append("paths", path);
+      // 1) Create the empty folder so we know its id for the blob prefix.
+      const createRes = await fetch("/api/story-folders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ folderName: name }),
+      });
+      const createData = await createRes.json();
+      if (!createRes.ok) throw new Error(createData.error ?? "Failed to create folder");
+      folderId = createData.folder.id as string;
+
+      // 2) Upload each file directly to Vercel Blob (concurrency limited).
+      type Registered = {
+        relativePath: string;
+        filename: string;
+        mime: string;
+        bytes: number;
+        blobUrl: string;
+        width: number | null;
+        height: number | null;
+      };
+      const uploaded: Registered[] = [];
+
+      const CONCURRENCY = 4;
+      const queue = [...staged.files];
+      const workers: Promise<void>[] = [];
+
+      for (let w = 0; w < CONCURRENCY; w++) {
+        workers.push(
+          (async () => {
+            while (queue.length > 0) {
+              const next = queue.shift();
+              if (!next) break;
+              const { file, path: relPath } = next;
+              const safe = sanitisePath(relPath);
+              const pathname = `story-folders/${folderId}/${safe}`;
+              const result = await upload(pathname, file, {
+                access: "public",
+                handleUploadUrl: "/api/story-folders/blob-upload",
+              });
+              const dims = await readImageDimensions(file);
+              uploaded.push({
+                relativePath: safe,
+                filename: safe.split("/").pop() ?? file.name,
+                mime: file.type || "application/octet-stream",
+                bytes: file.size,
+                blobUrl: result.url,
+                width: dims?.width ?? null,
+                height: dims?.height ?? null,
+              });
+              setUploadProgress((p) => (p ? { ...p, done: p.done + 1 } : p));
+            }
+          })(),
+        );
       }
-      const res = await fetch("/api/story-folders", { method: "POST", body: fd });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? "Upload failed");
-      toast.success(`Uploaded "${name}" with ${staged.files.length} files`);
+      await Promise.all(workers);
+
+      // 3) Register all uploaded blobs as files on the folder.
+      const regRes = await fetch(`/api/story-folders/${folderId}/files`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ files: uploaded }),
+      });
+      const regData = await regRes.json();
+      if (!regRes.ok) throw new Error(regData.error ?? "Failed to register files");
+
+      toast.success(`Uploaded "${name}" with ${uploaded.length} files`);
       setStaged(null);
       setStagedName("");
       router.refresh();
     } catch (err) {
+      // Best-effort cleanup: drop the partial folder + its blobs
+      if (folderId) {
+        await fetch(`/api/story-folders/${folderId}`, { method: "DELETE" }).catch(() => {});
+      }
       toast.error(err instanceof Error ? err.message : "Upload failed");
     } finally {
       setUploading(false);
+      setUploadProgress(null);
     }
   }
 
@@ -263,9 +329,11 @@ export function StoriesClient({ initialFolders }: Props) {
                 <Button variant="ghost" onClick={() => { setStaged(null); setStagedName(""); }}>
                   Cancel
                 </Button>
-                <Button onClick={upload} disabled={uploading}>
+                <Button onClick={startUpload} disabled={uploading}>
                   {uploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
-                  Upload folder
+                  {uploading && uploadProgress
+                    ? `Uploading ${uploadProgress.done}/${uploadProgress.total}…`
+                    : "Upload folder"}
                 </Button>
               </div>
             </div>
@@ -349,6 +417,32 @@ function defaultFolderName(): string {
   const d = new Date();
   const month = d.toLocaleString("en", { month: "short" });
   return `Untitled — ${d.getDate()} ${month}`;
+}
+
+/** Mirror of the server-side normaliser — keeps the blob pathname and the DB's
+ *  relativePath in sync so the server-side prefix check passes. */
+function sanitisePath(input: string): string {
+  return input
+    .replace(/\\/g, "/")
+    .replace(/^\/+/, "")
+    .split("/")
+    .map((seg) => seg.replace(/[^a-zA-Z0-9._ ()\-]/g, "_"))
+    .filter(Boolean)
+    .join("/");
+}
+
+async function readImageDimensions(
+  file: File,
+): Promise<{ width: number; height: number } | null> {
+  if (!file.type.startsWith("image/")) return null;
+  try {
+    const bitmap = await createImageBitmap(file);
+    const result = { width: bitmap.width, height: bitmap.height };
+    bitmap.close();
+    return result;
+  } catch {
+    return null;
+  }
 }
 
 async function walkEntry(entry: FileSystemDirectoryEntry, prefix: string, out: ScannedFile[]) {

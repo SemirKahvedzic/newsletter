@@ -9,7 +9,7 @@ const schema = z.object({
   ANTHROPIC_API_KEY: z.string().min(1),
   CLAUDE_MODEL: z.string().default("claude-sonnet-4-6"),
 
-  STORAGE_DIR: z.string().default("./storage"),
+  BLOB_READ_WRITE_TOKEN: z.string().min(1),
 
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
 });

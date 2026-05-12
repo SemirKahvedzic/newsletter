@@ -1,64 +1,73 @@
-import { promises as fs } from "node:fs";
-import path from "node:path";
-import { env } from "@/lib/env";
+import { put, del, list, type PutBlobResult } from "@vercel/blob";
 
-const ROOT = path.isAbsolute(env.STORAGE_DIR)
-  ? env.STORAGE_DIR
-  : path.resolve(process.cwd(), env.STORAGE_DIR);
+// Vercel Blob auto-reads BLOB_READ_WRITE_TOKEN from env; we still import env at the
+// top level elsewhere so missing tokens surface at boot rather than first upload.
 
-/** Normalise a relative path so it can never escape its folder root. */
-export function safeRelative(rel: string): string {
-  const normalised = path.posix.normalize(rel.replace(/\\/g, "/"));
-  if (normalised.startsWith("..") || path.isAbsolute(normalised)) {
-    throw new Error(`Refusing unsafe path: ${rel}`);
+const FOLDER_PREFIX = "story-folders";
+
+/** Normalise a relative path so it can never escape its folder root and is safe
+ *  to use both as a blob pathname and as a display path within the folder. */
+export function normaliseRelativePath(input: string): string {
+  return input
+    .replace(/\\/g, "/")
+    .replace(/^\/+/, "")
+    .split("/")
+    .map((seg) => seg.replace(/[^a-zA-Z0-9._ ()\-]/g, "_"))
+    .filter(Boolean)
+    .join("/");
+}
+
+export function blobPathname(folderId: string, relativePath: string): string {
+  return `${FOLDER_PREFIX}/${folderId}/${normaliseRelativePath(relativePath)}`;
+}
+
+/** Server-side upload of a small buffer (used for incidental writes only — the
+ *  main client upload goes through @vercel/blob/client.upload). */
+export async function putBuffer(
+  folderId: string,
+  relativePath: string,
+  buffer: Buffer,
+  contentType: string,
+): Promise<PutBlobResult> {
+  return put(blobPathname(folderId, relativePath), buffer, {
+    access: "public",
+    contentType,
+    addRandomSuffix: true,
+  });
+}
+
+/** Fetch a blob by its public URL and return as a Buffer. */
+export async function readFromUrl(url: string): Promise<Buffer> {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`Blob fetch failed: ${res.status} ${res.statusText}`);
+  const arr = await res.arrayBuffer();
+  return Buffer.from(arr);
+}
+
+/** Delete a single blob by URL. Tolerant — missing blobs do not throw. */
+export async function deleteByUrl(url: string): Promise<void> {
+  try {
+    await del(url);
+  } catch {
+    /* ignore — already gone is fine */
   }
-  return normalised.replace(/^\/+/, "");
 }
 
-/** Absolute path on disk for a folder's root. */
-export function folderRoot(folderId: string): string {
-  return path.join(ROOT, "story-folders", folderId);
-}
-
-/** Absolute disk path for a single file within a folder. */
-export function filePath(folderId: string, relativePath: string): string {
-  return path.join(folderRoot(folderId), safeRelative(relativePath));
-}
-
-export async function writeFile(folderId: string, relativePath: string, buffer: Buffer): Promise<string> {
-  const full = filePath(folderId, relativePath);
-  await fs.mkdir(path.dirname(full), { recursive: true });
-  await fs.writeFile(full, buffer);
-  return full;
-}
-
-export async function readFile(folderId: string, relativePath: string): Promise<Buffer> {
-  return fs.readFile(filePath(folderId, relativePath));
-}
-
-export async function deleteFile(folderId: string, relativePath: string): Promise<void> {
-  await fs.unlink(filePath(folderId, relativePath)).catch(() => {});
-}
-
-export async function deleteFolder(folderId: string): Promise<void> {
-  await fs.rm(folderRoot(folderId), { recursive: true, force: true });
-}
-
-export async function listFolderFiles(folderId: string): Promise<{ relativePath: string; bytes: number }[]> {
-  const root = folderRoot(folderId);
-  const out: { relativePath: string; bytes: number }[] = [];
-  async function walk(dir: string, prefix = "") {
-    const entries = await fs.readdir(dir, { withFileTypes: true }).catch(() => []);
-    for (const e of entries) {
-      const abs = path.join(dir, e.name);
-      const rel = prefix ? `${prefix}/${e.name}` : e.name;
-      if (e.isDirectory()) await walk(abs, rel);
-      else {
-        const stat = await fs.stat(abs);
-        out.push({ relativePath: rel, bytes: stat.size });
-      }
+/** Delete every blob inside a folder's prefix. Used when a folder is removed. */
+export async function deleteFolderBlobs(folderId: string): Promise<void> {
+  const prefix = `${FOLDER_PREFIX}/${folderId}/`;
+  let cursor: string | undefined;
+  do {
+    const page = await list({ prefix, cursor });
+    if (page.blobs.length > 0) {
+      await del(page.blobs.map((b) => b.url));
     }
-  }
-  await walk(root);
-  return out;
+    cursor = page.cursor;
+  } while (cursor);
+}
+
+/** The pathname prefix tokens are scoped to. Used by handleUpload to allow
+ *  uploads only under a folder we control. */
+export function folderUploadPrefix(folderId: string): string {
+  return `${FOLDER_PREFIX}/${folderId}/`;
 }

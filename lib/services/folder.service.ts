@@ -14,17 +14,6 @@ export function classifyFile(filename: string, mime: string): StoryFileKind {
   return StoryFileKind.OTHER;
 }
 
-/** Sanitise an uploaded path so it can be stored safely. */
-export function normaliseRelativePath(input: string): string {
-  return input
-    .replace(/\\/g, "/")
-    .replace(/^\/+/, "")
-    .split("/")
-    .map((seg) => seg.replace(/[^a-zA-Z0-9._ ()\-]/g, "_"))
-    .filter(Boolean)
-    .join("/");
-}
-
 export async function createFolder(input: { name: string; ownerId: string }) {
   const existing = await db.storyFolder.findMany({
     where: { slug: { startsWith: slugify(input.name).slice(0, 60) } },
@@ -36,66 +25,56 @@ export async function createFolder(input: { name: string; ownerId: string }) {
   });
 }
 
-export async function addFileToFolder(input: {
+/** Register a file that the client has already uploaded directly to Vercel Blob.
+ *  `blobUrl` is the public URL returned by @vercel/blob/client.upload(). */
+export async function registerUploadedFile(input: {
   folderId: string;
   filename: string;
   relativePath: string;
   mime: string;
-  buffer: Buffer;
+  bytes: number;
+  blobUrl: string;
+  width?: number | null;
+  height?: number | null;
 }) {
-  const rel = normaliseRelativePath(input.relativePath || input.filename);
+  const rel = storage.normaliseRelativePath(input.relativePath || input.filename);
   const baseName = rel.split("/").pop()!;
-  const storagePath = await storage.writeFile(input.folderId, rel, input.buffer);
-
-  // We extract image dimensions lazily via sharp when present — kept optional
-  let width: number | null = null;
-  let height: number | null = null;
   const kind = classifyFile(baseName, input.mime);
-  if (kind === StoryFileKind.IMAGE) {
-    try {
-      const sharp = (await import("sharp")).default;
-      const meta = await sharp(input.buffer).metadata();
-      width = meta.width ?? null;
-      height = meta.height ?? null;
-    } catch {
-      /* ignore — non-decodable image still gets saved */
-    }
-  }
 
   return db.storyFile.upsert({
     where: { folderId_relativePath: { folderId: input.folderId, relativePath: rel } },
     update: {
       filename: baseName,
       mime: input.mime,
-      bytes: input.buffer.length,
+      bytes: input.bytes,
       kind,
-      storagePath,
-      width,
-      height,
+      storagePath: input.blobUrl,
+      width: input.width ?? null,
+      height: input.height ?? null,
     },
     create: {
       folderId: input.folderId,
       filename: baseName,
       relativePath: rel,
       mime: input.mime,
-      bytes: input.buffer.length,
+      bytes: input.bytes,
       kind,
-      storagePath,
-      width,
-      height,
+      storagePath: input.blobUrl,
+      width: input.width ?? null,
+      height: input.height ?? null,
     },
   });
 }
 
 export async function deleteFolder(folderId: string) {
-  // Cascade in DB removes StoryFile rows; we still wipe the filesystem.
+  // Cascade in DB removes StoryFile rows; we also wipe the matching blobs.
   await db.storyFolder.delete({ where: { id: folderId } });
-  await storage.deleteFolder(folderId);
+  await storage.deleteFolderBlobs(folderId);
 }
 
 export async function deleteFile(folderId: string, fileId: string) {
   const file = await db.storyFile.findUnique({ where: { id: fileId } });
   if (!file || file.folderId !== folderId) return;
   await db.storyFile.delete({ where: { id: fileId } });
-  await storage.deleteFile(folderId, file.relativePath);
+  await storage.deleteByUrl(file.storagePath);
 }
