@@ -52,12 +52,13 @@ export function StoryContentPreview({ content }: { content: string }) {
             const raw = typeof src === "string" ? src : "";
             if (!raw) return null;
             return (
-              <figure className="my-3">
+              <figure className="my-3" style={{ width: "413.78px", maxWidth: "100%" }}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={normalizeAssetUrl(raw)}
                   alt={alt ?? ""}
-                  className="w-full rounded-sm object-cover"
+                  className="rounded-sm object-cover"
+                  style={{ width: "413.78px", maxWidth: "100%", height: "auto" }}
                 />
                 {alt && (
                   <figcaption className="mt-1 text-xs text-muted-foreground">{alt}</figcaption>
