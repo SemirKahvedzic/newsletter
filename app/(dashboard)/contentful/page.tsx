@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ArrowRight, FileText, Plus } from "lucide-react";
 import { formatDate, truncate } from "@/lib/utils";
+import { StoryStateActions } from "@/components/contentful/StoryStateActions";
 
 const PAGE_SIZE = 25;
 const DEFAULT_LOCALE = "en-US";
@@ -139,40 +140,47 @@ export default async function ContentfulPage({
               const status = statusOf(entry.sys);
 
               return (
-                <Link
+                <div
                   key={entry.sys.id}
-                  href={`/contentful/${entry.sys.id}`}
-                  className="-mx-2 flex items-center gap-4 rounded-sm px-2 py-3 hover:bg-secondary/50"
+                  className="-mx-2 flex items-center gap-3 rounded-sm px-2 py-3 hover:bg-secondary/50"
                 >
-                  <div className="grid aspect-square w-12 place-items-center rounded-sm bg-secondary text-muted-foreground">
-                    <FileText className="h-4 w-4" strokeWidth={1.5} />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <p className="truncate font-medium">{title}</p>
-                      <Badge variant={STATUS_VARIANT[status]} className="shrink-0 text-[10px]">
-                        {STATUS_LABEL[status]}
-                      </Badge>
+                  <Link
+                    href={`/contentful/${entry.sys.id}`}
+                    className="flex min-w-0 flex-1 items-center gap-4"
+                  >
+                    <div className="grid aspect-square w-12 shrink-0 place-items-center rounded-sm bg-secondary text-muted-foreground">
+                      <FileText className="h-4 w-4" strokeWidth={1.5} />
                     </div>
-                    {excerpt && (
-                      <p className="truncate text-xs text-muted-foreground">{truncate(excerpt, 140)}</p>
-                    )}
-                    <p className="truncate text-[11px] text-muted-foreground">
-                      {[
-                        categoryName,
-                        date ? formatDate(date) : null,
-                        slug ? <span key="slug" className="font-mono">/{slug}</span> : null,
-                      ]
-                        .filter(Boolean)
-                        .map((x, i, arr) => (
-                          <span key={i}>
-                            {x}
-                            {i < arr.length - 1 ? " · " : ""}
-                          </span>
-                        ))}
-                    </p>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <p className="truncate font-medium">{title}</p>
+                        <Badge variant={STATUS_VARIANT[status]} className="shrink-0 text-[10px]">
+                          {STATUS_LABEL[status]}
+                        </Badge>
+                      </div>
+                      {excerpt && (
+                        <p className="truncate text-xs text-muted-foreground">{truncate(excerpt, 140)}</p>
+                      )}
+                      <p className="truncate text-[11px] text-muted-foreground">
+                        {[
+                          categoryName,
+                          date ? formatDate(date) : null,
+                          slug ? <span key="slug" className="font-mono">/{slug}</span> : null,
+                        ]
+                          .filter(Boolean)
+                          .map((x, i, arr) => (
+                            <span key={i}>
+                              {x}
+                              {i < arr.length - 1 ? " · " : ""}
+                            </span>
+                          ))}
+                      </p>
+                    </div>
+                  </Link>
+                  <div className="shrink-0">
+                    <StoryStateActions entryId={entry.sys.id} status={status} iconOnly />
                   </div>
-                </Link>
+                </div>
               );
             })
           )}

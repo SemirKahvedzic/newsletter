@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { ArrowLeft, ExternalLink, Pencil } from "lucide-react";
 import { formatDate } from "@/lib/utils";
 import type { EntryProps, AssetProps } from "contentful-management";
+import { StoryStateActions } from "@/components/contentful/StoryStateActions";
 
 const DEFAULT_LOCALE = "en-US";
 
@@ -121,6 +122,7 @@ export default async function ContentfulEntryPage({ params }: { params: Promise<
               <Pencil className="mr-1 h-3 w-3" /> Edit
             </Link>
           </Button>
+          <StoryStateActions entryId={entry.sys.id} status={status} />
           <Button variant="outline" size="sm" asChild>
             <a href={contentfulUrl} target="_blank" rel="noreferrer">
               Open in Contentful <ExternalLink className="ml-1 h-3 w-3" />

@@ -103,6 +103,113 @@ export async function uploadAsset(args: {
   return { id: asset.sys.id, url, title: args.title };
 }
 
+/**
+ * Publish a Story (and its linked SEO entry) in Contentful. If the story has
+ * unpublished changes, this brings them live. Returns whether the entry's
+ * state actually changed so callers can produce a useful toast.
+ */
+export async function publishStoryAndSeo(entryId: string): Promise<{ alreadyPublished: boolean }> {
+  const client = cma();
+
+  let story = await client.entry.get({ entryId });
+  const alreadyPublished =
+    Boolean(story.sys.publishedVersion) && story.sys.version === (story.sys.publishedVersion ?? 0) + 1;
+
+  const seoId = (story.fields.seo as Record<string, { sys: { id: string } }> | undefined)?.[LOCALE]
+    ?.sys?.id;
+
+  if (seoId) {
+    try {
+      let seo = await client.entry.get({ entryId: seoId });
+      const seoUpToDate =
+        Boolean(seo.sys.publishedVersion) && seo.sys.version === (seo.sys.publishedVersion ?? 0) + 1;
+      if (!seoUpToDate) {
+        seo = await client.entry.publish({ entryId: seo.sys.id }, seo);
+        await logSync({ entity: "seoInclude", entityId: seo.sys.id, action: "PUBLISH", status: "SUCCESS" });
+      }
+    } catch (err) {
+      await logSync({
+        entity: "seoInclude",
+        entityId: seoId,
+        action: "PUBLISH",
+        status: "FAILED",
+        error: String(err),
+      });
+      throw err;
+    }
+  }
+
+  try {
+    story = await client.entry.publish({ entryId: story.sys.id }, story);
+    await logSync({ entity: "article", entityId: story.sys.id, action: "PUBLISH", status: "SUCCESS" });
+  } catch (err) {
+    await logSync({
+      entity: "article",
+      entityId: story.sys.id,
+      action: "PUBLISH",
+      status: "FAILED",
+      error: String(err),
+    });
+    throw err;
+  }
+
+  return { alreadyPublished };
+}
+
+/**
+ * Move a published Story back to DRAFT in Contentful. Unpublishes both the
+ * article entry and its linked SEO entry. No-ops if already a draft.
+ */
+export async function setStoryDraft(entryId: string): Promise<{ wasPublished: boolean }> {
+  const client = cma();
+
+  const story = await client.entry.get({ entryId });
+  const wasPublished = Boolean(story.sys.publishedVersion);
+
+  if (!wasPublished) {
+    return { wasPublished: false };
+  }
+
+  const seoId = (story.fields.seo as Record<string, { sys: { id: string } }> | undefined)?.[LOCALE]
+    ?.sys?.id;
+
+  try {
+    await client.entry.unpublish({ entryId: story.sys.id });
+    await logSync({ entity: "article", entityId: story.sys.id, action: "UNPUBLISH", status: "SUCCESS" });
+  } catch (err) {
+    await logSync({
+      entity: "article",
+      entityId: story.sys.id,
+      action: "UNPUBLISH",
+      status: "FAILED",
+      error: String(err),
+    });
+    throw err;
+  }
+
+  if (seoId) {
+    try {
+      const seo = await client.entry.get({ entryId: seoId });
+      if (seo.sys.publishedVersion) {
+        await client.entry.unpublish({ entryId: seo.sys.id });
+        await logSync({ entity: "seoInclude", entityId: seo.sys.id, action: "UNPUBLISH", status: "SUCCESS" });
+      }
+    } catch (err) {
+      // Story is already a draft at this point. Log but don't fail the request.
+      await logSync({
+        entity: "seoInclude",
+        entityId: seoId,
+        action: "UNPUBLISH",
+        status: "FAILED",
+        error: String(err),
+      });
+      logger.warn({ err: String(err), seoId }, "SEO unpublish failed (story is already draft)");
+    }
+  }
+
+  return { wasPublished: true };
+}
+
 export type UpdateStoryInput = {
   entryId: string;
   internalName: string;
