@@ -11,6 +11,11 @@ const schema = z.object({
 
   BLOB_READ_WRITE_TOKEN: z.string().min(1),
 
+  CONTENTFUL_SPACE_ID: z.string().min(1).optional(),
+  CONTENTFUL_ENVIRONMENT: z.string().min(1).default("master"),
+  CONTENTFUL_MANAGEMENT_TOKEN: z.string().min(1).optional(),
+  CONTENTFUL_DELIVERY_TOKEN: z.string().min(1).optional(),
+
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
 });
 

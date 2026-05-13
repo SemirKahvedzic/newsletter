@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, FileText, Settings as SettingsIcon, Users, Languages, Image as ImageIcon, Mail, Share2 } from "lucide-react";
+import { LayoutDashboard, FileText, Settings as SettingsIcon, Users, Languages, Image as ImageIcon, Mail, Share2, Cloud } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Role } from "@prisma/client";
 
@@ -13,6 +13,7 @@ const items: Item[] = [
   { href: "/translate", label: "Translate", icon: Languages },
   { href: "/images", label: "Images", icon: ImageIcon },
   { href: "/stories", label: "Stories", icon: FileText },
+  { href: "/contentful", label: "Contentful", icon: Cloud },
   { href: "/newsletter", label: "Newsletter", icon: Mail },
   { href: "/social", label: "Social", icon: Share2 },
   { href: "/users", label: "Users", icon: Users, adminOnly: true },
