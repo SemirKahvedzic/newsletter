@@ -60,9 +60,6 @@ export function StoryContentPreview({ content }: { content: string }) {
                   className="rounded-sm object-cover"
                   style={{ width: "413.78px", maxWidth: "100%", height: "auto" }}
                 />
-                {alt && (
-                  <figcaption className="mt-1 text-xs text-muted-foreground">{alt}</figcaption>
-                )}
               </figure>
             );
           },
