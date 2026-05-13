@@ -60,6 +60,24 @@ export function ImageLibraryPanel({
     }
   }
 
+  async function downloadImage(item: LibraryImage) {
+    try {
+      const res = await fetch(item.url);
+      if (!res.ok) throw new Error(`Failed (${res.status})`);
+      const blob = await res.blob();
+      const objectUrl = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = objectUrl;
+      a.download = item.key.replace(/^\d+-[a-z0-9]+-/, "") || item.key;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(objectUrl);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Download failed");
+    }
+  }
+
   async function removeOne(key: string) {
     setDeletingKey(key);
     try {
@@ -141,10 +159,13 @@ export function ImageLibraryPanel({
                   >
                     <Copy className="mr-1 h-3 w-3" /> URL
                   </Button>
-                  <Button size="sm" variant="outline" className="h-7 px-2 text-[11px]" asChild>
-                    <a href={it.url} download target="_blank" rel="noreferrer">
-                      <Download className="mr-1 h-3 w-3" /> Save
-                    </a>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-7 px-2 text-[11px]"
+                    onClick={() => downloadImage(it)}
+                  >
+                    <Download className="mr-1 h-3 w-3" /> Download
                   </Button>
                   <Button
                     size="sm"

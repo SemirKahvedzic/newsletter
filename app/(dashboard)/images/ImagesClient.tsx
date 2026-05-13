@@ -54,6 +54,7 @@ export function ImagesClient() {
   const [cropTarget, setCropTarget] = useState<ImageItem | null>(null);
   const [zipping, setZipping] = useState(false);
   const libraryHandleRef = useRef<ImageLibraryPanelHandle | null>(null);
+  const [savingAll, setSavingAll] = useState(false);
 
   // Revoke object URLs when items are removed/replaced
   useEffect(() => {
@@ -169,22 +170,26 @@ export function ImagesClient() {
     });
   }
 
+  async function uploadOne(target: ImageItem) {
+    if (!target.processedBlob || !target.processedFormat) {
+      throw new Error("Image isn't ready yet");
+    }
+    const base = target.filename.replace(/\.[^.]+$/, "");
+    const finalName = `${base}.${target.processedFormat}`;
+    const fd = new FormData();
+    fd.append("file", new File([target.processedBlob], finalName, { type: target.processedBlob.type }));
+    fd.append("originalName", finalName);
+    const res = await fetch("/api/images/library", { method: "POST", body: fd });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(json?.error ?? `Failed (${res.status})`);
+  }
+
   async function saveToLibrary(id: string) {
     const target = items.find((it) => it.id === id);
-    if (!target || !target.processedBlob || !target.processedFormat) {
-      toast.error("Image isn't ready yet");
-      return;
-    }
+    if (!target) return;
     setItems((prev) => prev.map((it) => (it.id === id ? { ...it, saveState: "saving" } : it)));
     try {
-      const base = target.filename.replace(/\.[^.]+$/, "");
-      const finalName = `${base}.${target.processedFormat}`;
-      const fd = new FormData();
-      fd.append("file", new File([target.processedBlob], finalName, { type: target.processedBlob.type }));
-      fd.append("originalName", finalName);
-      const res = await fetch("/api/images/library", { method: "POST", body: fd });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(json?.error ?? `Failed (${res.status})`);
+      await uploadOne(target);
       setItems((prev) => prev.map((it) => (it.id === id ? { ...it, saveState: "saved" } : it)));
       toast.success("Saved to library");
       libraryHandleRef.current?.refresh();
@@ -192,6 +197,38 @@ export function ImagesClient() {
       setItems((prev) => prev.map((it) => (it.id === id ? { ...it, saveState: "error" } : it)));
       toast.error(err instanceof Error ? err.message : "Save failed");
     }
+  }
+
+  async function saveAllToLibrary() {
+    const targets = items.filter(
+      (it) => it.status === "ready" && it.processedBlob && it.saveState !== "saved" && it.saveState !== "saving"
+    );
+    if (targets.length === 0) {
+      toast.error("Nothing ready to save");
+      return;
+    }
+    setSavingAll(true);
+    setItems((prev) =>
+      prev.map((it) => (targets.some((t) => t.id === it.id) ? { ...it, saveState: "saving" } : it))
+    );
+
+    let okCount = 0;
+    let failCount = 0;
+    for (const target of targets) {
+      try {
+        await uploadOne(target);
+        setItems((prev) => prev.map((it) => (it.id === target.id ? { ...it, saveState: "saved" } : it)));
+        okCount += 1;
+      } catch {
+        setItems((prev) => prev.map((it) => (it.id === target.id ? { ...it, saveState: "error" } : it)));
+        failCount += 1;
+      }
+    }
+
+    setSavingAll(false);
+    if (okCount > 0) toast.success(`Saved ${okCount} image${okCount === 1 ? "" : "s"}`);
+    if (failCount > 0) toast.error(`${failCount} failed to save`);
+    if (okCount > 0) libraryHandleRef.current?.refresh();
   }
 
   function downloadOne(it: ImageItem) {
@@ -295,6 +332,18 @@ export function ImagesClient() {
           <div className="flex items-center gap-2">
             <Button variant="ghost" size="sm" onClick={() => items.forEach((it) => removeItem(it.id))}>
               Clear all
+            </Button>
+            <Button
+              variant="outline"
+              onClick={saveAllToLibrary}
+              disabled={savingAll || readyCount === 0}
+            >
+              {savingAll ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : (
+                <Cloud className="mr-2 h-4 w-4" />
+              )}
+              Save all to library
             </Button>
             <Button onClick={downloadAllZip} disabled={zipping || readyCount === 0}>
               {zipping ? (
