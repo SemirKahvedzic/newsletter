@@ -309,12 +309,16 @@ model SocialPost {
 
   // Each platform is nullable so a post can target a subset of platforms.
   // Tags stored as a space-separated string of "#Foo #Bar" for direct copy.
-  linkedinBody  String?             @db.Text
-  linkedinTags  String?
-  instagramBody String?             @db.Text
-  instagramTags String?
-  facebookBody  String?             @db.Text
-  facebookTags  String?
+  // Images stored as JSON array of { key, url } from the Supabase image library.
+  linkedinBody    String?             @db.Text
+  linkedinTags    String?
+  linkedinImages  Json?
+  instagramBody   String?             @db.Text
+  instagramTags   String?
+  instagramImages Json?
+  facebookBody    String?             @db.Text
+  facebookTags    String?
+  facebookImages  Json?
 
   tonePresetId  String?
   tonePreset    TonePreset?         @relation(fields: [tonePresetId], references: [id])

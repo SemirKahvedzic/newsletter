@@ -5,9 +5,15 @@ import { requireSession, badRequest, serverError } from "@/lib/api";
 
 export const runtime = "nodejs";
 
+const imageRef = z.object({
+  key: z.string().min(1).max(300),
+  url: z.string().url().max(1000),
+});
+
 const platformPayload = z.object({
   body: z.string().min(1).max(4000),
   tags: z.string().max(500),
+  images: z.array(imageRef).max(10).optional().default([]),
 });
 
 const patchSchema = z.object({
@@ -45,20 +51,23 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     const r = await loadOwned(id, session.user.id);
     if (r.error) return r.error;
 
-    const data: Record<string, string | null | undefined> = {
+    const data: Record<string, unknown> = {
       sourceTitle: input.sourceTitle,
     };
     if (input.linkedin !== undefined) {
       data.linkedinBody = input.linkedin?.body ?? null;
       data.linkedinTags = input.linkedin?.tags ?? null;
+      data.linkedinImages = input.linkedin?.images ?? [];
     }
     if (input.instagram !== undefined) {
       data.instagramBody = input.instagram?.body ?? null;
       data.instagramTags = input.instagram?.tags ?? null;
+      data.instagramImages = input.instagram?.images ?? [];
     }
     if (input.facebook !== undefined) {
       data.facebookBody = input.facebook?.body ?? null;
       data.facebookTags = input.facebook?.tags ?? null;
+      data.facebookImages = input.facebook?.images ?? [];
     }
 
     await db.socialPost.update({ where: { id }, data });

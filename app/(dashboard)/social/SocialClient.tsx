@@ -4,12 +4,16 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
+  ChevronLeft,
+  ChevronRight,
   Copy,
   Download,
   FileText,
   Facebook,
   FolderOpen,
   Hash,
+  ImagePlus,
+  Images,
   Instagram,
   Linkedin,
   Loader2,
@@ -30,6 +34,12 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { cn, formatDate, truncate } from "@/lib/utils";
+import { LibraryImagePicker, type LibraryImage } from "@/components/social/LibraryImagePicker";
+import {
+  FacebookPreview,
+  InstagramPreview,
+  LinkedInPreview,
+} from "@/components/social/PlatformPreview";
 
 export type TranslatedDoc = {
   id: string;
@@ -54,6 +64,7 @@ type Platform = "linkedin" | "instagram" | "facebook";
 type PlatformContent = {
   body: string;
   tags: string; // space-separated hashtag string for direct paste
+  images: LibraryImage[];
 };
 
 type EditorState = {
@@ -99,6 +110,26 @@ const PLATFORM_META: Record<
 };
 
 const ALL_PLATFORMS: Platform[] = ["linkedin", "instagram", "facebook"];
+
+function normalizeImages(raw: unknown): LibraryImage[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((x): x is LibraryImage => {
+      if (!x || typeof x !== "object") return false;
+      const obj = x as Record<string, unknown>;
+      return typeof obj.key === "string" && typeof obj.url === "string";
+    })
+    .map((x) => ({ key: x.key, url: x.url }));
+}
+
+function serializePlatform(content: PlatformContent | null) {
+  if (!content) return null;
+  return {
+    body: content.body,
+    tags: content.tags,
+    images: content.images.map((i) => ({ key: i.key, url: i.url })),
+  };
+}
 
 type Props = {
   tonePresets: TonePreset[];
@@ -164,17 +195,29 @@ export function SocialClient({ tonePresets, docs, savedPosts }: Props) {
         documentId: data.documentId,
         sourceTitle: data.sourceTitle,
         linkedin: data.posts.linkedin
-          ? { body: data.posts.linkedin.body, tags: (data.posts.linkedin.hashtags as string[]).join(" ") }
+          ? {
+              body: data.posts.linkedin.body,
+              tags: (data.posts.linkedin.hashtags as string[]).join(" "),
+              images: !replaceEditor && editor.linkedin ? editor.linkedin.images : [],
+            }
           : replaceEditor
             ? null
             : editor.linkedin,
         instagram: data.posts.instagram
-          ? { body: data.posts.instagram.body, tags: (data.posts.instagram.hashtags as string[]).join(" ") }
+          ? {
+              body: data.posts.instagram.body,
+              tags: (data.posts.instagram.hashtags as string[]).join(" "),
+              images: !replaceEditor && editor.instagram ? editor.instagram.images : [],
+            }
           : replaceEditor
             ? null
             : editor.instagram,
         facebook: data.posts.facebook
-          ? { body: data.posts.facebook.body, tags: (data.posts.facebook.hashtags as string[]).join(" ") }
+          ? {
+              body: data.posts.facebook.body,
+              tags: (data.posts.facebook.hashtags as string[]).join(" "),
+              images: !replaceEditor && editor.facebook ? editor.facebook.images : [],
+            }
           : replaceEditor
             ? null
             : editor.facebook,
@@ -200,9 +243,9 @@ export function SocialClient({ tonePresets, docs, savedPosts }: Props) {
           sourceTitle: editor.sourceTitle,
           documentId: editor.documentId,
           tonePresetId,
-          linkedin: editor.linkedin,
-          instagram: editor.instagram,
-          facebook: editor.facebook,
+          linkedin: serializePlatform(editor.linkedin),
+          instagram: serializePlatform(editor.instagram),
+          facebook: serializePlatform(editor.facebook),
         }),
       });
       const data = await res.json();
@@ -228,9 +271,9 @@ export function SocialClient({ tonePresets, docs, savedPosts }: Props) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           sourceTitle: editor.sourceTitle,
-          linkedin: editor.linkedin,
-          instagram: editor.instagram,
-          facebook: editor.facebook,
+          linkedin: serializePlatform(editor.linkedin),
+          instagram: serializePlatform(editor.instagram),
+          facebook: serializePlatform(editor.facebook),
         }),
       });
       const data = await res.json();
@@ -256,9 +299,15 @@ export function SocialClient({ tonePresets, docs, savedPosts }: Props) {
         postId: p.id,
         documentId: p.documentId ?? null,
         sourceTitle: p.sourceTitle,
-        linkedin: p.linkedinBody ? { body: p.linkedinBody, tags: p.linkedinTags ?? "" } : null,
-        instagram: p.instagramBody ? { body: p.instagramBody, tags: p.instagramTags ?? "" } : null,
-        facebook: p.facebookBody ? { body: p.facebookBody, tags: p.facebookTags ?? "" } : null,
+        linkedin: p.linkedinBody
+          ? { body: p.linkedinBody, tags: p.linkedinTags ?? "", images: normalizeImages(p.linkedinImages) }
+          : null,
+        instagram: p.instagramBody
+          ? { body: p.instagramBody, tags: p.instagramTags ?? "", images: normalizeImages(p.instagramImages) }
+          : null,
+        facebook: p.facebookBody
+          ? { body: p.facebookBody, tags: p.facebookTags ?? "", images: normalizeImages(p.facebookImages) }
+          : null,
       };
       setEditor(next);
       setSnapshot(JSON.stringify(next));
@@ -337,8 +386,38 @@ export function SocialClient({ tonePresets, docs, savedPosts }: Props) {
   function setPlatformContent(p: Platform, patch: Partial<PlatformContent> | null) {
     setEditor((prev) => {
       if (patch === null) return { ...prev, [p]: null };
-      const current = prev[p] ?? { body: "", tags: "" };
+      const current = prev[p] ?? { body: "", tags: "", images: [] };
       return { ...prev, [p]: { ...current, ...patch } };
+    });
+  }
+
+  function addImages(p: Platform, picked: LibraryImage[]) {
+    setEditor((prev) => {
+      const current = prev[p] ?? { body: "", tags: "", images: [] };
+      const existing = new Set(current.images.map((i) => i.key));
+      const merged = [...current.images, ...picked.filter((i) => !existing.has(i.key))].slice(0, 10);
+      return { ...prev, [p]: { ...current, images: merged } };
+    });
+  }
+
+  function removeImage(p: Platform, key: string) {
+    setEditor((prev) => {
+      const current = prev[p];
+      if (!current) return prev;
+      return { ...prev, [p]: { ...current, images: current.images.filter((i) => i.key !== key) } };
+    });
+  }
+
+  function moveImage(p: Platform, key: string, direction: -1 | 1) {
+    setEditor((prev) => {
+      const current = prev[p];
+      if (!current) return prev;
+      const idx = current.images.findIndex((i) => i.key === key);
+      const target = idx + direction;
+      if (idx === -1 || target < 0 || target >= current.images.length) return prev;
+      const next = [...current.images];
+      [next[idx], next[target]] = [next[target], next[idx]];
+      return { ...prev, [p]: { ...current, images: next } };
     });
   }
 
@@ -361,6 +440,9 @@ export function SocialClient({ tonePresets, docs, savedPosts }: Props) {
           generating={generating}
           onSourceTitle={(v) => setEditor((prev) => ({ ...prev, sourceTitle: v }))}
           onPlatformChange={setPlatformContent}
+          onAddImages={addImages}
+          onRemoveImage={removeImage}
+          onMoveImage={moveImage}
           onSaveNew={saveNew}
           onSaveChanges={saveChanges}
           onRegenerate={() => generate(true)}
@@ -643,6 +725,9 @@ function EditorView({
   generating,
   onSourceTitle,
   onPlatformChange,
+  onAddImages,
+  onRemoveImage,
+  onMoveImage,
   onSaveNew,
   onSaveChanges,
   onRegenerate,
@@ -656,6 +741,9 @@ function EditorView({
   generating: boolean;
   onSourceTitle: (v: string) => void;
   onPlatformChange: (p: Platform, patch: Partial<PlatformContent> | null) => void;
+  onAddImages: (p: Platform, picked: LibraryImage[]) => void;
+  onRemoveImage: (p: Platform, key: string) => void;
+  onMoveImage: (p: Platform, key: string, direction: -1 | 1) => void;
   onSaveNew: () => void;
   onSaveChanges: () => void;
   onRegenerate: () => void;
@@ -666,6 +754,7 @@ function EditorView({
   const saved = editor.postId !== null;
   const available: Platform[] = ALL_PLATFORMS.filter((p) => editor[p] !== null);
   const [activeTab, setActiveTab] = useState<Platform>(available[0] ?? "linkedin");
+  const [pickerPlatform, setPickerPlatform] = useState<Platform | null>(null);
 
   return (
     <div className="space-y-6">
@@ -767,6 +856,88 @@ function EditorView({
                         />
                         <p className="text-xs text-muted-foreground">{meta.tagsHint}</p>
                       </div>
+
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <Label>
+                            <span className="inline-flex items-center gap-1.5">
+                              <Images className="h-3 w-3" /> Images
+                              {content.images.length > 0 ? (
+                                <span className="text-[10px] font-normal text-muted-foreground">
+                                  ({content.images.length}/10)
+                                </span>
+                              ) : null}
+                            </span>
+                          </Label>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setPickerPlatform(p)}
+                            disabled={content.images.length >= 10}
+                          >
+                            <ImagePlus className="mr-1 h-3 w-3" /> Attach images
+                          </Button>
+                        </div>
+                        {content.images.length === 0 ? (
+                          <p className="text-xs italic text-muted-foreground">
+                            No images attached. Use Attach images to pick from your library.
+                          </p>
+                        ) : (
+                          <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-5">
+                            {content.images.map((img, idx) => {
+                              const isFirst = idx === 0;
+                              const isLast = idx === content.images.length - 1;
+                              return (
+                                <div
+                                  key={img.key}
+                                  className="group relative overflow-hidden rounded-sm border bg-muted"
+                                >
+                                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                                  <img
+                                    src={img.url}
+                                    alt=""
+                                    className="aspect-square w-full object-cover"
+                                    loading="lazy"
+                                  />
+                                  <span className="absolute left-1 top-1 grid h-5 min-w-5 place-items-center rounded-full bg-background/85 px-1 text-[10px] font-semibold">
+                                    {idx + 1}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => onRemoveImage(p, img.key)}
+                                    className="absolute right-1 top-1 grid h-5 w-5 place-items-center rounded-full bg-background/85 opacity-0 transition-opacity hover:bg-destructive hover:text-destructive-foreground group-hover:opacity-100"
+                                    title="Remove"
+                                  >
+                                    <X className="h-3 w-3" />
+                                  </button>
+                                  <div className="absolute inset-x-0 bottom-0 flex justify-between bg-gradient-to-t from-black/50 to-transparent px-1 py-1 opacity-0 transition-opacity group-hover:opacity-100">
+                                    <button
+                                      type="button"
+                                      onClick={() => onMoveImage(p, img.key, -1)}
+                                      disabled={isFirst}
+                                      className="grid h-5 w-5 place-items-center rounded-full bg-background/85 text-foreground hover:bg-background disabled:cursor-not-allowed disabled:opacity-30"
+                                      title="Move left"
+                                    >
+                                      <ChevronLeft className="h-3 w-3" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => onMoveImage(p, img.key, 1)}
+                                      disabled={isLast}
+                                      className="grid h-5 w-5 place-items-center rounded-full bg-background/85 text-foreground hover:bg-background disabled:cursor-not-allowed disabled:opacity-30"
+                                      title="Move right"
+                                    >
+                                      <ChevronRight className="h-3 w-3" />
+                                    </button>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+
                       <div className="flex flex-wrap items-center gap-2 pt-1">
                         <Button variant="outline" size="sm" onClick={() => onCopy(p)}>
                           <Copy className="mr-2 h-3 w-3" /> Copy with tags
@@ -794,22 +965,20 @@ function EditorView({
 
                   <Card>
                     <CardContent className="space-y-3 pt-6">
-                      <p className="eyebrow">Preview</p>
-                      <div className="rounded-md border bg-background/60 p-4">
-                        <p className="mb-2 flex items-center gap-2 text-xs text-muted-foreground">
-                          <meta.Icon className="h-3.5 w-3.5" strokeWidth={1.5} />
-                          {meta.label}
-                        </p>
-                        <p className="whitespace-pre-wrap text-sm leading-relaxed">{content.body}</p>
-                        {content.tags ? (
-                          <p className="mt-3 break-words text-sm text-[color:var(--champagne,#9a8a64)]">
-                            {content.tags}
-                          </p>
-                        ) : null}
-                        <p className="mt-3 text-[10px] uppercase tracking-wider text-muted-foreground">
-                          {fullCount} chars total
+                      <div className="flex items-center justify-between">
+                        <p className="eyebrow">Preview</p>
+                        <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                          {fullCount} chars · {content.images.length} image
+                          {content.images.length === 1 ? "" : "s"}
                         </p>
                       </div>
+                      {p === "linkedin" ? (
+                        <LinkedInPreview body={content.body} tags={content.tags} images={content.images} />
+                      ) : p === "instagram" ? (
+                        <InstagramPreview body={content.body} tags={content.tags} images={content.images} />
+                      ) : (
+                        <FacebookPreview body={content.body} tags={content.tags} images={content.images} />
+                      )}
                     </CardContent>
                   </Card>
                 </div>
@@ -818,6 +987,26 @@ function EditorView({
           })}
         </Tabs>
       )}
+
+      <LibraryImagePicker
+        open={pickerPlatform !== null}
+        onOpenChange={(o) => {
+          if (!o) setPickerPlatform(null);
+        }}
+        alreadyPickedKeys={
+          pickerPlatform && editor[pickerPlatform]
+            ? editor[pickerPlatform]!.images.map((i) => i.key)
+            : []
+        }
+        maxSelectable={
+          pickerPlatform && editor[pickerPlatform]
+            ? 10 - editor[pickerPlatform]!.images.length
+            : 10
+        }
+        onPick={(picked) => {
+          if (pickerPlatform) onAddImages(pickerPlatform, picked);
+        }}
+      />
     </div>
   );
 }
