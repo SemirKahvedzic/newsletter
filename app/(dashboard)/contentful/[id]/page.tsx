@@ -9,6 +9,7 @@ import { ArrowLeft, ExternalLink, Pencil } from "lucide-react";
 import { formatDate } from "@/lib/utils";
 import type { EntryProps, AssetProps } from "contentful-management";
 import { StoryStateActions } from "@/components/contentful/StoryStateActions";
+import { StoryContentPreview } from "@/lib/story-content";
 
 const DEFAULT_LOCALE = "en-US";
 
@@ -161,7 +162,9 @@ export default async function ContentfulEntryPage({ params }: { params: Promise<
           <CardHeader>
             <CardTitle className="text-base">Content</CardTitle>
           </CardHeader>
-          <CardContent className="whitespace-pre-wrap text-sm leading-relaxed">{content}</CardContent>
+          <CardContent>
+            <StoryContentPreview content={content} />
+          </CardContent>
         </Card>
       )}
 

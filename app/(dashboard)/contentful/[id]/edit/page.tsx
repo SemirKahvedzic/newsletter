@@ -99,7 +99,7 @@ export default async function EditContentfulStoryPage({
   };
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <div className="mx-auto max-w-7xl space-y-6">
       <Button variant="ghost" size="sm" asChild>
         <Link href={`/contentful/${id}`}>
           <ArrowLeft className="mr-1 h-3 w-3" /> Back to story

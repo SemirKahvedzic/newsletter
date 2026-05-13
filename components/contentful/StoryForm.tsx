@@ -13,6 +13,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { slugify } from "@/lib/slug";
 import { ImagePicker, type PickedImage } from "@/components/contentful/ImagePicker";
+import { StoryContentPreview } from "@/lib/story-content";
 
 export type CategoryOption = { id: string; name: string };
 
@@ -94,6 +95,9 @@ export function StoryForm({ categories, mode, initial, entryId }: Props) {
 
   const contentRef = useRef<HTMLTextAreaElement>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
+
+  const categoryName = categories.find((c) => c.id === categoryId)?.name;
+  const previewImage = imagePreview ?? (isEdit ? v.existingImageUrl : null);
 
   function insertImageAtCursor(img: PickedImage) {
     const textarea = contentRef.current;
@@ -239,8 +243,9 @@ export function StoryForm({ categories, mode, initial, entryId }: Props) {
         e.preventDefault();
         submit(false);
       }}
-      className="space-y-6"
+      className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"
     >
+      <div className="space-y-6">
       <Card>
         <CardHeader>
           <CardTitle className="text-base">Story</CardTitle>
@@ -490,6 +495,59 @@ export function StoryForm({ categories, mode, initial, entryId }: Props) {
       </div>
 
       <ImagePicker open={pickerOpen} onOpenChange={setPickerOpen} onPick={insertImageAtCursor} />
+      </div>
+
+      <aside className="lg:sticky lg:top-4 lg:h-fit lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto">
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between gap-2 py-3">
+            <CardTitle className="text-xs uppercase tracking-wide text-muted-foreground">
+              Live preview
+            </CardTitle>
+            {isPublic && <span className="text-[10px] text-muted-foreground">Public</span>}
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="flex flex-wrap items-center gap-2">
+              {categoryName && (
+                <span className="rounded-sm bg-secondary px-2 py-0.5 text-[10px] uppercase tracking-wide">
+                  {categoryName}
+                </span>
+              )}
+              {insideRoarington && (
+                <span className="rounded-sm bg-secondary px-2 py-0.5 text-[10px] uppercase tracking-wide">
+                  Inside Roarington
+                </span>
+              )}
+            </div>
+
+            <h1 className="font-display text-2xl leading-tight tracking-tight">
+              {title || <span className="text-muted-foreground">Untitled story</span>}
+            </h1>
+
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+              {date && <span>{new Date(date).toLocaleDateString()}</span>}
+              {readingDuration && <span>{readingDuration} min read</span>}
+              {photoCredit && <span>Photo: {photoCredit}</span>}
+            </div>
+
+            {previewImage ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={previewImage}
+                alt=""
+                className="w-full rounded-sm object-cover"
+              />
+            ) : (
+              <div className="flex h-40 items-center justify-center rounded-sm border border-dashed text-xs text-muted-foreground">
+                Hero image preview
+              </div>
+            )}
+
+            <div className="border-t pt-4">
+              <StoryContentPreview content={content} />
+            </div>
+          </CardContent>
+        </Card>
+      </aside>
     </form>
   );
 }
