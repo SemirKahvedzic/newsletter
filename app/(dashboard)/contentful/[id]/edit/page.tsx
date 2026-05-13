@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
-import { cma, CONTENT_TYPE, isContentfulConfigured } from "@/lib/contentful";
+import { cma, cmaScope, CONTENT_TYPE, isContentfulConfigured } from "@/lib/contentful";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft } from "lucide-react";
 import { StoryForm, type CategoryOption, type StoryFormInitial } from "@/components/contentful/StoryForm";
@@ -29,7 +29,8 @@ export default async function EditContentfulStoryPage({
   if (!isContentfulConfigured()) redirect("/contentful");
 
   const { id } = await params;
-  const client = cma();
+  const client = await cma();
+  const scope = await cmaScope();
 
   let story: EntryProps;
   try {
@@ -109,7 +110,7 @@ export default async function EditContentfulStoryPage({
         <p className="eyebrow">Contentful</p>
         <h1 className="font-display text-3xl tracking-tight">Edit Story</h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Editing entry <code>{id}</code> in <code>{process.env.CONTENTFUL_ENVIRONMENT}</code>.
+          Editing entry <code>{id}</code> in <code>{scope.environmentId}</code>.
         </p>
       </header>
 

@@ -42,7 +42,8 @@ export async function GET(req: NextRequest) {
     };
     if (query.q) cfQuery.query = query.q;
 
-    const result = await cma().asset.getMany({ query: cfQuery });
+    const client = await cma();
+    const result = await client.asset.getMany({ query: cfQuery });
 
     const items = result.items
       .map((asset) => {

@@ -39,7 +39,7 @@ export default async function ContentfulEntryPage({ params }: { params: Promise<
   if (!isContentfulConfigured()) redirect("/contentful");
 
   const { id } = await params;
-  const client = cma();
+  const client = await cma();
 
   let entry: EntryProps;
   try {
@@ -73,7 +73,7 @@ export default async function ContentfulEntryPage({ params }: { params: Promise<
   ]);
 
   const status = statusOf(entry.sys);
-  const scope = cmaScope();
+  const scope = await cmaScope();
   const contentfulUrl = `https://app.contentful.com/spaces/${scope.spaceId}/environments/${scope.environmentId}/entries/${entry.sys.id}`;
 
   const imageUrl =

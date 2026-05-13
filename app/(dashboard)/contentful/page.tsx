@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
-import { cma, CONTENT_TYPE, isContentfulConfigured } from "@/lib/contentful";
+import { cma, cmaScope, CONTENT_TYPE, isContentfulConfigured } from "@/lib/contentful";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -67,7 +67,8 @@ export default async function ContentfulPage({
   const page = Math.max(1, Number(params.page) || 1);
   const skip = (page - 1) * PAGE_SIZE;
 
-  const client = cma();
+  const client = await cma();
+  const scope = await cmaScope();
 
   const [stories, categoriesResp] = await Promise.all([
     client.entry.getMany({
@@ -100,8 +101,8 @@ export default async function ContentfulPage({
           <p className="eyebrow">Contentful</p>
           <h1 className="font-display text-3xl tracking-tight">Stories</h1>
           <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
-            Stories in the <code>{process.env.CONTENTFUL_ENVIRONMENT}</code> environment of space{" "}
-            <code>{process.env.CONTENTFUL_SPACE_ID}</code>. Click an entry to view details.
+            Stories in the <code>{scope.environmentId}</code> environment of space{" "}
+            <code>{scope.spaceId}</code>. Click an entry to view details.
           </p>
         </div>
         <Button asChild>

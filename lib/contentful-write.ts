@@ -49,7 +49,7 @@ export async function uploadAsset(args: {
   title: string;
   publish: boolean;
 }): Promise<UploadedAsset> {
-  const client = cma();
+  const client = await cma();
   const buffer = await args.file.arrayBuffer();
 
   let asset: AssetProps;
@@ -109,7 +109,7 @@ export async function uploadAsset(args: {
  * state actually changed so callers can produce a useful toast.
  */
 export async function publishStoryAndSeo(entryId: string): Promise<{ alreadyPublished: boolean }> {
-  const client = cma();
+  const client = await cma();
 
   let story = await client.entry.get({ entryId });
   const alreadyPublished =
@@ -161,7 +161,7 @@ export async function publishStoryAndSeo(entryId: string): Promise<{ alreadyPubl
  * article entry and its linked SEO entry. No-ops if already a draft.
  */
 export async function setStoryDraft(entryId: string): Promise<{ wasPublished: boolean }> {
-  const client = cma();
+  const client = await cma();
 
   const story = await client.entry.get({ entryId });
   const wasPublished = Boolean(story.sys.publishedVersion);
@@ -239,7 +239,7 @@ export type UpdateStoryResult = {
 };
 
 export async function updateStoryWithSeo(input: UpdateStoryInput): Promise<UpdateStoryResult> {
-  const client = cma();
+  const client = await cma();
 
   // Fetch current story to get version + linked SEO id + linked image id
   let story = await client.entry.get({ entryId: input.entryId });
@@ -360,7 +360,7 @@ export type CreateStoryResult = {
 };
 
 export async function createStoryWithSeo(input: CreateStoryInput): Promise<CreateStoryResult> {
-  const client = cma();
+  const client = await cma();
 
   // 1. Create the SEO entry first (Story requires a link to it)
   let seo: EntryProps;

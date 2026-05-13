@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { auth } from "@/lib/auth";
-import { cma, CONTENT_TYPE, isContentfulConfigured } from "@/lib/contentful";
+import { cma, cmaScope, CONTENT_TYPE, isContentfulConfigured } from "@/lib/contentful";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft } from "lucide-react";
@@ -31,7 +31,8 @@ export default async function NewContentfulStoryPage() {
     );
   }
 
-  const client = cma();
+  const client = await cma();
+  const scope = await cmaScope();
   const categoriesResp = await client.entry.getMany({
     query: { content_type: CONTENT_TYPE.category, limit: 100, order: "fields.categoryName" },
   });
@@ -58,7 +59,7 @@ export default async function NewContentfulStoryPage() {
         <h1 className="font-display text-3xl tracking-tight">New Story</h1>
         <p className="mt-2 text-sm text-muted-foreground">
           Creates a new <code>article</code> entry and a linked <code>seoInclude</code> entry in the{" "}
-          <code>{process.env.CONTENTFUL_ENVIRONMENT}</code> environment.
+          <code>{scope.environmentId}</code> environment.
         </p>
       </header>
 
