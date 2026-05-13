@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import JSZip from "jszip";
-import { Crop, Download, Image as ImageIcon, Loader2, Package, RefreshCw, Trash2, UploadCloud } from "lucide-react";
+import { Check, Cloud, Crop, Download, Image as ImageIcon, Loader2, Package, RefreshCw, Trash2, UploadCloud } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { formatBytes } from "@/lib/utils";
 import { CropDialog, type CropResultPx } from "./CropDialog";
+import { ImageLibraryPanel, type ImageLibraryPanelHandle } from "./ImageLibraryPanel";
 
 type Format = "auto" | "jpeg" | "png" | "webp" | "avif";
 
@@ -34,6 +35,8 @@ type ImageItem = {
   /** lifecycle */
   status: "processing" | "ready" | "error";
   error?: string;
+  /** library save state */
+  saveState?: "idle" | "saving" | "saved" | "error";
 };
 
 const FORMAT_LABEL: Record<Format, string> = {
@@ -50,6 +53,7 @@ export function ImagesClient() {
   const [dragging, setDragging] = useState(false);
   const [cropTarget, setCropTarget] = useState<ImageItem | null>(null);
   const [zipping, setZipping] = useState(false);
+  const libraryHandleRef = useRef<ImageLibraryPanelHandle | null>(null);
 
   // Revoke object URLs when items are removed/replaced
   useEffect(() => {
@@ -163,6 +167,31 @@ export function ImagesClient() {
       }
       return prev.filter((p) => p.id !== id);
     });
+  }
+
+  async function saveToLibrary(id: string) {
+    const target = items.find((it) => it.id === id);
+    if (!target || !target.processedBlob || !target.processedFormat) {
+      toast.error("Image isn't ready yet");
+      return;
+    }
+    setItems((prev) => prev.map((it) => (it.id === id ? { ...it, saveState: "saving" } : it)));
+    try {
+      const base = target.filename.replace(/\.[^.]+$/, "");
+      const finalName = `${base}.${target.processedFormat}`;
+      const fd = new FormData();
+      fd.append("file", new File([target.processedBlob], finalName, { type: target.processedBlob.type }));
+      fd.append("originalName", finalName);
+      const res = await fetch("/api/images/library", { method: "POST", body: fd });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json?.error ?? `Failed (${res.status})`);
+      setItems((prev) => prev.map((it) => (it.id === id ? { ...it, saveState: "saved" } : it)));
+      toast.success("Saved to library");
+      libraryHandleRef.current?.refresh();
+    } catch (err) {
+      setItems((prev) => prev.map((it) => (it.id === id ? { ...it, saveState: "error" } : it)));
+      toast.error(err instanceof Error ? err.message : "Save failed");
+    }
   }
 
   function downloadOne(it: ImageItem) {
@@ -291,6 +320,7 @@ export function ImagesClient() {
               onOpenCrop={() => setCropTarget(it)}
               onClearCrop={() => processItem(it.id, { crop: undefined })}
               onDownload={() => downloadOne(it)}
+              onSaveToLibrary={() => saveToLibrary(it.id)}
               onRemove={() => removeItem(it.id)}
             />
           ))}
@@ -310,6 +340,9 @@ export function ImagesClient() {
           }}
         />
       ) : null}
+
+      {/* Library */}
+      <ImageLibraryPanel onReady={(h) => (libraryHandleRef.current = h)} />
     </div>
   );
 }
@@ -321,6 +354,7 @@ function ImageCard({
   onOpenCrop,
   onClearCrop,
   onDownload,
+  onSaveToLibrary,
   onRemove,
 }: {
   item: ImageItem;
@@ -329,6 +363,7 @@ function ImageCard({
   onOpenCrop: () => void;
   onClearCrop: () => void;
   onDownload: () => void;
+  onSaveToLibrary: () => void;
   onRemove: () => void;
 }) {
   const [pendingMaxWidth, setPendingMaxWidth] = useState(item.maxWidth);
@@ -431,6 +466,22 @@ function ImageCard({
                 <Loader2 className="mr-2 h-3 w-3 animate-spin" /> Processing
               </span>
             ) : null}
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={onSaveToLibrary}
+              disabled={!item.processedUrl || item.saveState === "saving" || item.saveState === "saved"}
+              title="Save to image library"
+            >
+              {item.saveState === "saving" ? (
+                <Loader2 className="mr-2 h-3 w-3 animate-spin" />
+              ) : item.saveState === "saved" ? (
+                <Check className="mr-2 h-3 w-3" />
+              ) : (
+                <Cloud className="mr-2 h-3 w-3" />
+              )}
+              {item.saveState === "saved" ? "Saved" : "Save"}
+            </Button>
             <Button size="sm" onClick={onDownload} disabled={!item.processedUrl}>
               <Download className="mr-2 h-3 w-3" /> Download
             </Button>

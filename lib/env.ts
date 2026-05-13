@@ -16,6 +16,13 @@ const schema = z.object({
   CONTENTFUL_MANAGEMENT_TOKEN: z.string().min(1).optional(),
   CONTENTFUL_DELIVERY_TOKEN: z.string().min(1).optional(),
 
+  SUPABASE_S3_ENDPOINT: z.string().url().optional(),
+  SUPABASE_S3_REGION: z.string().min(1).optional(),
+  SUPABASE_S3_BUCKET: z.string().min(1).optional(),
+  SUPABASE_S3_ACCESS_KEY_ID: z.string().min(1).optional(),
+  SUPABASE_S3_SECRET_ACCESS_KEY: z.string().min(1).optional(),
+  SUPABASE_PUBLIC_URL: z.string().url().optional(),
+
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
 });
 
