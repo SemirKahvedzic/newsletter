@@ -251,15 +251,8 @@ function NewsletterPreview({
       />
 
       {newsletter.heroImageUrl ? (
-        <div className="relative">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={newsletter.heroImageUrl} alt="" className="block aspect-[2/1] w-full object-cover" />
-          {newsletter.subtitle ? (
-            <span className="absolute bottom-3 left-4 inline-block bg-foreground px-3 py-1 text-[10px] uppercase tracking-[0.2em] text-background">
-              {newsletter.subtitle}
-            </span>
-          ) : null}
-        </div>
+        /* eslint-disable-next-line @next/next/no-img-element */
+        <img src={newsletter.heroImageUrl} alt="" className="block aspect-[2/1] w-full object-cover" />
       ) : newsletter.subtitle ? (
         <div className="px-8 pt-8">
           <span className="inline-block bg-foreground px-3 py-1 text-[10px] uppercase tracking-[0.2em] text-background">

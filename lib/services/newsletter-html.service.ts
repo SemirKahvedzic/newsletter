@@ -269,18 +269,10 @@ function renderBanner(heroImageUrl?: string | null, subtitle?: string): string {
           </tr>`;
   }
 
-  const pill = subtitle
-    ? `
-              <div style="position:relative;margin-top:-36px;margin-left:16px;display:inline-block;padding:8px 14px;font-size:11px;letter-spacing:0.2em;text-transform:uppercase;color:${BRAND.card};background:${BRAND.ink};">
-                ${escapeHtml(subtitle)}
-              </div>`
-    : "";
-
   return `
           <tr>
             <td style="padding:0;">
               <img src="${escapeAttr(heroImageUrl)}" alt="" width="600" height="300" style="display:block;width:600px;max-width:100%;height:300px;border:0;outline:none;text-decoration:none;object-fit:cover;" />
-              ${pill}
             </td>
           </tr>`;
 }

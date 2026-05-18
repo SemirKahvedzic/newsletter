@@ -141,15 +141,8 @@ export function PreviewClient({
         />
 
         {newsletter.heroImageUrl ? (
-          <div className="relative">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={newsletter.heroImageUrl} alt="" className="block aspect-[2/1] w-full object-cover" />
-            {newsletter.subtitle ? (
-              <span className="absolute bottom-3 left-4 inline-block bg-foreground px-3 py-1 text-[10px] uppercase tracking-[0.2em] text-background">
-                {newsletter.subtitle}
-              </span>
-            ) : null}
-          </div>
+          /* eslint-disable-next-line @next/next/no-img-element */
+          <img src={newsletter.heroImageUrl} alt="" className="block aspect-[2/1] w-full object-cover" />
         ) : newsletter.subtitle ? (
           <div className="px-8 pt-8">
             <span className="inline-block bg-foreground px-3 py-1 text-[10px] uppercase tracking-[0.2em] text-background">
@@ -207,14 +200,27 @@ export function PreviewClient({
                   {item.summary}
                 </FieldText>
                 <div className="text-center">
-                  <FieldText
-                    field="ITEM_BUTTON_TEXT"
-                    itemId={item.id}
-                    as="span"
-                    className="inline-block rounded-md bg-foreground px-5 py-3 text-xs uppercase tracking-[0.12em] text-background"
-                  >
-                    {item.buttonText}
-                  </FieldText>
+                  {item.linkUrl ? (
+                    <a
+                      href={item.linkUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-block rounded-md bg-foreground px-5 py-3 text-xs uppercase tracking-[0.12em] text-background no-underline"
+                    >
+                      <FieldText field="ITEM_BUTTON_TEXT" itemId={item.id} as="span">
+                        {item.buttonText}
+                      </FieldText>
+                    </a>
+                  ) : (
+                    <FieldText
+                      field="ITEM_BUTTON_TEXT"
+                      itemId={item.id}
+                      as="span"
+                      className="inline-block rounded-md bg-foreground px-5 py-3 text-xs uppercase tracking-[0.12em] text-background"
+                    >
+                      {item.buttonText}
+                    </FieldText>
+                  )}
                 </div>
               </div>
             ))}
