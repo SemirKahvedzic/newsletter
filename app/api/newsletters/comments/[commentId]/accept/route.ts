@@ -7,6 +7,7 @@ import { canManageNewsletter } from "@/lib/newsletter/access";
 import { applyComment } from "@/lib/newsletter/applyComment";
 import { readField, fieldUpdate, isItemField } from "@/lib/newsletter/commentFields";
 import { notifyCommenterOfResolution } from "@/lib/email/commentNotifications";
+import { logActivity } from "@/lib/activity/log";
 
 export const runtime = "nodejs";
 
@@ -114,13 +115,26 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ com
       });
     }
 
+    void logActivity({
+      actorId: session.user.id,
+      action: "ACCEPTED",
+      entity: "NEWSLETTER_COMMENT",
+      entityId: commentId,
+      entityLabel: `${comment.newsletter.title} — ${comment.field}`,
+      metadata: {
+        newsletterId: comment.newsletterId,
+        field: comment.field,
+        appliedSuggestion: Boolean(comment.suggestedText),
+      },
+    });
+
     // Email the commenter (guest or registered) about the resolution.
     const recipientEmail = comment.guestEmail ?? (comment.author?.email ?? null);
     if (recipientEmail) {
       notifyCommenterOfResolution({
         to: recipientEmail,
         newsletterTitle: comment.newsletter.title,
-        selectedText: comment.selectedText,
+        selectedText: comment.selectedText || "[image]",
         body: comment.body,
         resolution: "ACCEPTED",
         resolutionNote: input.resolutionNote ?? null,

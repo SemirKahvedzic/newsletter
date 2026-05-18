@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { canManageNewsletter } from "@/lib/newsletter/access";
+import { formatDate } from "@/lib/utils";
 import { NewsletterDetailClient } from "./NewsletterDetailClient";
 
 export const dynamic = "force-dynamic";
@@ -16,19 +16,21 @@ export default async function NewsletterDetailPage({
   if (!session?.user) redirect("/login");
   const { id } = await params;
 
-  const access = await canManageNewsletter(id, session.user.id, session.user.role);
-  if (!access.ok) {
-    if (access.reason === "not_found") notFound();
-    redirect("/newsletter");
-  }
-
   const newsletter = await db.newsletter.findUnique({
     where: { id },
     include: {
       items: { orderBy: { order: "asc" } },
+      owner: { select: { name: true, email: true } },
+      lastEditedBy: { select: { name: true, email: true } },
     },
   });
   if (!newsletter) notFound();
+
+  const createdBy = newsletter.owner.name ?? newsletter.owner.email;
+  const lastEditedBy = newsletter.lastEditedBy
+    ? (newsletter.lastEditedBy.name ?? newsletter.lastEditedBy.email)
+    : null;
+  const sameTimestamp = newsletter.createdAt.getTime() === newsletter.updatedAt.getTime();
 
   return (
     <div className="mx-auto max-w-7xl space-y-6">
@@ -39,7 +41,10 @@ export default async function NewsletterDetailPage({
           </Link>
           <h1 className="mt-2 font-display text-3xl tracking-tight">{newsletter.title}</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Preview, review comments, and manage shareable links.
+            Created by {createdBy} · {formatDate(newsletter.createdAt)}
+            {lastEditedBy && !sameTimestamp
+              ? ` · Last edited by ${lastEditedBy} · ${formatDate(newsletter.updatedAt)}`
+              : ""}
           </p>
         </div>
       </header>

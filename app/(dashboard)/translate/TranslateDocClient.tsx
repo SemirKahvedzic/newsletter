@@ -47,6 +47,10 @@ export type SavedDoc = {
   originalChars: number;
   translatedChars: number;
   createdAt: string;
+  updatedAt: string;
+  createdBy: string;
+  lastEditedBy: string | null;
+  canDelete: boolean;
   newsletters: { id: string; title: string }[];
 };
 
@@ -579,7 +583,10 @@ function SavedDocsSection({
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium">{d.title}</p>
         <p className="truncate text-[11px] text-muted-foreground">
-          {d.filename} · {d.translatedChars.toLocaleString()} chars · {formatDate(d.createdAt)}
+          {d.filename} · {d.translatedChars.toLocaleString()} chars · Created by {d.createdBy} · {formatDate(d.createdAt)}
+          {d.lastEditedBy && d.updatedAt !== d.createdAt
+            ? ` · Last edited by ${d.lastEditedBy} · ${formatDate(d.updatedAt)}`
+            : ""}
         </p>
         {showChips && d.newsletters.length > 0 ? (
           <p className="mt-1 flex flex-wrap items-center gap-1">
@@ -620,20 +627,22 @@ function SavedDocsSection({
         <Download className="mr-2 h-3 w-3" />
         .docx
       </Button>
-      <Button
-        variant="ghost"
-        size="icon"
-        className="text-destructive hover:text-destructive"
-        onClick={() => onDelete(d.id, d.title)}
-        disabled={deletingId === d.id}
-        title="Delete"
-      >
-        {deletingId === d.id ? (
-          <Loader2 className="h-4 w-4 animate-spin" />
-        ) : (
-          <Trash2 className="h-4 w-4" />
-        )}
-      </Button>
+      {d.canDelete ? (
+        <Button
+          variant="ghost"
+          size="icon"
+          className="text-destructive hover:text-destructive"
+          onClick={() => onDelete(d.id, d.title)}
+          disabled={deletingId === d.id}
+          title="Delete"
+        >
+          {deletingId === d.id ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            <Trash2 className="h-4 w-4" />
+          )}
+        </Button>
+      ) : null}
     </div>
   );
 

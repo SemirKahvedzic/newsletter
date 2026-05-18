@@ -8,14 +8,11 @@ export const runtime = "nodejs";
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const sessionOrError = await requireSession();
   if (sessionOrError instanceof NextResponse) return sessionOrError;
-  const session = sessionOrError;
   const { id } = await params;
 
+  // Translated docs are shared — any authenticated user can download.
   const doc = await db.translatedDocument.findUnique({ where: { id } });
   if (!doc) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  if (doc.ownerId !== session.user.id) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
 
   try {
     const docxBuffer = await buildDocx({

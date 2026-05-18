@@ -1,8 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
-import type { Role } from "@prisma/client";
 import { db } from "@/lib/db";
 import { requireSession, badRequest, serverError } from "@/lib/api";
+import { logActivity } from "@/lib/activity/log";
 
 export const runtime = "nodejs";
 
@@ -24,22 +24,21 @@ const patchSchema = z.object({
   facebook: platformPayload.nullable().optional(),
 });
 
-async function loadOwned(id: string, userId: string, role?: Role) {
-  const post = await db.socialPost.findUnique({ where: { id } });
-  if (!post) return { error: NextResponse.json({ error: "Not found" }, { status: 404 }) };
-  if (post.ownerId !== userId && role !== "ADMIN")
-    return { error: NextResponse.json({ error: "Forbidden" }, { status: 403 }) };
-  return { post };
-}
-
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const sessionOrError = await requireSession();
   if (sessionOrError instanceof NextResponse) return sessionOrError;
   const { id } = await params;
-  // Admins can read any post; managers can only read their own.
-  const r = await loadOwned(id, sessionOrError.user.id, sessionOrError.user.role);
-  if (r.error) return r.error;
-  return NextResponse.json({ post: r.post });
+
+  // Any authenticated user can view a social post (shared editing workflow).
+  const post = await db.socialPost.findUnique({
+    where: { id },
+    include: {
+      owner: { select: { id: true, name: true, email: true } },
+      lastEditedBy: { select: { id: true, name: true, email: true } },
+    },
+  });
+  if (!post) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  return NextResponse.json({ post });
 }
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -50,11 +49,17 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
   try {
     const input = patchSchema.parse(await req.json());
-    const r = await loadOwned(id, session.user.id);
-    if (r.error) return r.error;
+
+    // Any authenticated user can edit; confirm the post still exists.
+    const existing = await db.socialPost.findUnique({
+      where: { id },
+      select: { id: true, sourceTitle: true },
+    });
+    if (!existing) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
     const data: Record<string, unknown> = {
       sourceTitle: input.sourceTitle,
+      lastEditedById: session.user.id,
     };
     if (input.linkedin !== undefined) {
       data.linkedinBody = input.linkedin?.body ?? null;
@@ -73,6 +78,15 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     }
 
     await db.socialPost.update({ where: { id }, data });
+
+    void logActivity({
+      actorId: session.user.id,
+      action: "UPDATED",
+      entity: "SOCIAL_POST",
+      entityId: id,
+      entityLabel: input.sourceTitle ?? existing.sourceTitle,
+    });
+
     return NextResponse.json({ ok: true });
   } catch (err) {
     if (err instanceof z.ZodError) return badRequest(err);
@@ -87,9 +101,23 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
   const { id } = await params;
 
   try {
-    const r = await loadOwned(id, session.user.id);
-    if (r.error) return r.error;
+    // Delete is destructive — scoped to creator or admin.
+    const post = await db.socialPost.findUnique({
+      where: { id },
+      select: { ownerId: true, sourceTitle: true },
+    });
+    if (!post) return NextResponse.json({ error: "Not found" }, { status: 404 });
+    if (post.ownerId !== session.user.id && session.user.role !== "ADMIN") {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
     await db.socialPost.delete({ where: { id } });
+    void logActivity({
+      actorId: session.user.id,
+      action: "DELETED",
+      entity: "SOCIAL_POST",
+      entityId: id,
+      entityLabel: post.sourceTitle,
+    });
     return new NextResponse(null, { status: 204 });
   } catch (err) {
     return serverError(err);

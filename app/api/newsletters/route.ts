@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { requireSession, badRequest, serverError } from "@/lib/api";
+import { logActivity } from "@/lib/activity/log";
 
 export const runtime = "nodejs";
 
@@ -36,15 +37,16 @@ export async function GET() {
   if (sessionOrError instanceof NextResponse) return sessionOrError;
   const session = sessionOrError;
 
+  // Collaborative workflow — every authenticated user sees every newsletter.
   const newsletters = await db.newsletter.findMany({
-    where: session.user.role === "ADMIN" ? {} : { ownerId: session.user.id },
-    orderBy: { createdAt: "desc" },
+    orderBy: { updatedAt: "desc" },
     select: {
       id: true,
       title: true,
       intro: true,
       ownerId: true,
       owner: { select: { name: true, email: true } },
+      lastEditedBy: { select: { name: true, email: true } },
       createdAt: true,
       updatedAt: true,
       items: { select: { id: true }, orderBy: { order: "asc" } },
@@ -63,17 +65,16 @@ export async function POST(req: NextRequest) {
   try {
     const input = createSchema.parse(await req.json());
 
-    // Validate any referenced docs belong to this user.
+    // Confirm referenced docs exist (they can belong to any team member —
+    // newsletters are collaborative).
     const docIds = input.items
       .map((it) => it.documentId)
       .filter((id): id is string => typeof id === "string");
     if (docIds.length > 0) {
-      const count = await db.translatedDocument.count({
-        where: { id: { in: docIds }, ownerId: session.user.id },
-      });
+      const count = await db.translatedDocument.count({ where: { id: { in: docIds } } });
       if (count !== docIds.length) {
         return NextResponse.json(
-          { error: "Referenced documents must belong to you." },
+          { error: "One or more referenced documents no longer exist." },
           { status: 400 },
         );
       }
@@ -82,6 +83,7 @@ export async function POST(req: NextRequest) {
     const newsletter = await db.newsletter.create({
       data: {
         ownerId: session.user.id,
+        lastEditedById: session.user.id,
         title: input.title,
         subtitle: input.subtitle ?? null,
         heroImageUrl: input.heroImageUrl ?? null,
@@ -108,6 +110,14 @@ export async function POST(req: NextRequest) {
         },
       },
       select: { id: true },
+    });
+
+    void logActivity({
+      actorId: session.user.id,
+      action: "CREATED",
+      entity: "NEWSLETTER",
+      entityId: newsletter.id,
+      entityLabel: input.title,
     });
 
     return NextResponse.json({ newsletter }, { status: 201 });

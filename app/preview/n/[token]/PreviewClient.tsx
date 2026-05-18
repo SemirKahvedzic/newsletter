@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Loader2, MessageSquarePlus, X } from "lucide-react";
+import { ImageIcon, Loader2, MessageSquarePlus, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,7 +9,13 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { BRAND_LOGO_SVG } from "@/lib/services/newsletter-brand-logo";
 
-type CommentField = "INTRO" | "ITEM_TITLE" | "ITEM_SUMMARY" | "ITEM_BUTTON_TEXT";
+type CommentField =
+  | "INTRO"
+  | "ITEM_TITLE"
+  | "ITEM_SUMMARY"
+  | "ITEM_BUTTON_TEXT"
+  | "HERO_IMAGE"
+  | "ITEM_IMAGE";
 
 type Newsletter = {
   id: string;
@@ -115,6 +121,12 @@ export function PreviewClient({
     window.getSelection()?.removeAllRanges();
   }
 
+  function openImageComment(field: "HERO_IMAGE" | "ITEM_IMAGE", itemId: string | null) {
+    setAnchor({ field, itemId, selectedText: "", contextBefore: "", contextAfter: "" });
+    setPopupPosition(null);
+    setDialogOpen(true);
+  }
+
   return (
     <div className="mx-auto w-full max-w-[600px] px-4">
       <header className="mb-8 flex flex-wrap items-baseline justify-between gap-3">
@@ -130,7 +142,8 @@ export function PreviewClient({
       </header>
 
       <p className="mb-6 text-xs text-muted-foreground">
-        Select any text and click <strong>Comment</strong> to leave feedback. Your suggestion will be sent to the editor for review.
+        Select any text and click <strong>Comment</strong> to leave feedback, or use the
+        {" "}<strong>Comment on image</strong> button that appears on hover for image feedback. Your suggestion will be sent to the editor for review.
       </p>
 
       <article ref={articleRef} className="overflow-hidden rounded-lg border bg-card font-['Arial'] shadow-sm">
@@ -141,8 +154,11 @@ export function PreviewClient({
         />
 
         {newsletter.heroImageUrl ? (
-          /* eslint-disable-next-line @next/next/no-img-element */
-          <img src={newsletter.heroImageUrl} alt="" className="block aspect-[2/1] w-full object-cover" />
+          <CommentableImage
+            src={newsletter.heroImageUrl}
+            className="block aspect-[2/1] w-full object-cover"
+            onComment={() => openImageComment("HERO_IMAGE", null)}
+          />
         ) : newsletter.subtitle ? (
           <div className="px-8 pt-8">
             <span className="inline-block bg-foreground px-3 py-1 text-[10px] uppercase tracking-[0.2em] text-background">
@@ -181,8 +197,11 @@ export function PreviewClient({
             {newsletter.items.map((item, idx) => (
               <div key={item.id} className="space-y-3">
                 {item.imageUrl ? (
-                  /* eslint-disable-next-line @next/next/no-img-element */
-                  <img src={item.imageUrl} alt="" className="block aspect-[2/1] w-full rounded-md object-cover" />
+                  <CommentableImage
+                    src={item.imageUrl}
+                    className="block aspect-[2/1] w-full rounded-md object-cover"
+                    onComment={() => openImageComment("ITEM_IMAGE", item.id)}
+                  />
                 ) : null}
                 <FieldText
                   field="ITEM_TITLE"
@@ -280,6 +299,31 @@ function FieldText({
     <Tag data-field={field} data-item-id={itemId ?? undefined} className={className}>
       {children}
     </Tag>
+  );
+}
+
+function CommentableImage({
+  src,
+  className,
+  onComment,
+}: {
+  src: string;
+  className?: string;
+  onComment: () => void;
+}) {
+  return (
+    <div className="group relative">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={src} alt="" className={className} />
+      <button
+        type="button"
+        onClick={onComment}
+        className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-md bg-foreground/90 px-2.5 py-1.5 text-[11px] font-medium text-background opacity-0 shadow-md transition-opacity hover:bg-foreground focus:opacity-100 focus:outline-none focus:ring-2 focus:ring-offset-2 group-hover:opacity-100"
+      >
+        <ImageIcon className="h-3 w-3" />
+        Comment on image
+      </button>
+    </div>
   );
 }
 
@@ -396,6 +440,8 @@ function CommentDialog({
     setEmail(localStorage.getItem(STORAGE_EMAIL_KEY) ?? "");
   }, []);
 
+  const isImage = anchor.field === "HERO_IMAGE" || anchor.field === "ITEM_IMAGE";
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!name.trim()) {
@@ -414,11 +460,11 @@ function CommentDialog({
         body: JSON.stringify({
           itemId: anchor.itemId,
           field: anchor.field,
-          selectedText: anchor.selectedText,
-          contextBefore: anchor.contextBefore,
-          contextAfter: anchor.contextAfter,
+          selectedText: isImage ? undefined : anchor.selectedText,
+          contextBefore: isImage ? undefined : anchor.contextBefore,
+          contextAfter: isImage ? undefined : anchor.contextAfter,
           body: body.trim(),
-          suggestedText: suggestion.trim() || null,
+          suggestedText: isImage ? null : (suggestion.trim() || null),
           guestName: name.trim(),
           guestEmail: email.trim() || undefined,
           previewToken: token,
@@ -452,8 +498,16 @@ function CommentDialog({
         </div>
 
         <div className="mb-4 rounded-md bg-stone-100 p-3">
-          <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Selected</p>
-          <p className="mt-1 text-sm italic">“{anchor.selectedText}”</p>
+          <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
+            {isImage ? (anchor.field === "HERO_IMAGE" ? "Hero image" : "Story image") : "Selected"}
+          </p>
+          {isImage ? (
+            <p className="mt-1 inline-flex items-center gap-1.5 text-sm italic text-muted-foreground">
+              <ImageIcon className="h-3.5 w-3.5" /> Comment on image
+            </p>
+          ) : (
+            <p className="mt-1 text-sm italic">“{anchor.selectedText}”</p>
+          )}
         </div>
 
         <form onSubmit={submit} className="space-y-3">
@@ -482,18 +536,20 @@ function CommentDialog({
             />
           </div>
 
-          <div>
-            <Label htmlFor="suggestion" className="text-xs">Suggested replacement (optional)</Label>
-            <Textarea
-              id="suggestion"
-              value={suggestion}
-              onChange={(e) => setSuggestion(e.target.value)}
-              rows={2}
-              maxLength={5000}
-              className="mt-1"
-              placeholder="If you'd like to suggest exact wording, paste it here. Editor can accept it with one click."
-            />
-          </div>
+          {isImage ? null : (
+            <div>
+              <Label htmlFor="suggestion" className="text-xs">Suggested replacement (optional)</Label>
+              <Textarea
+                id="suggestion"
+                value={suggestion}
+                onChange={(e) => setSuggestion(e.target.value)}
+                rows={2}
+                maxLength={5000}
+                className="mt-1"
+                placeholder="If you'd like to suggest exact wording, paste it here. Editor can accept it with one click."
+              />
+            </div>
+          )}
 
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="outline" onClick={onClose} disabled={submitting}>Cancel</Button>

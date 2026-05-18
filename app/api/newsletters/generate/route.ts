@@ -15,19 +15,19 @@ const schema = z.object({
 export async function POST(req: NextRequest) {
   const sessionOrError = await requireSession();
   if (sessionOrError instanceof NextResponse) return sessionOrError;
-  const session = sessionOrError;
 
   try {
     const input = schema.parse(await req.json());
 
+    // Translated docs are shared — any document on the platform can be picked.
     const docs = await db.translatedDocument.findMany({
-      where: { id: { in: input.documentIds }, ownerId: session.user.id },
+      where: { id: { in: input.documentIds } },
       select: { id: true, title: true, translatedText: true },
     });
 
     if (docs.length !== 5) {
       return NextResponse.json(
-        { error: "One or more documents are missing or not yours." },
+        { error: "One or more documents no longer exist." },
         { status: 400 },
       );
     }

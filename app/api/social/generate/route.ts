@@ -18,17 +18,17 @@ const schema = z.object({
 export async function POST(req: NextRequest) {
   const sessionOrError = await requireSession();
   if (sessionOrError instanceof NextResponse) return sessionOrError;
-  const session = sessionOrError;
 
   try {
     const input = schema.parse(await req.json());
 
+    // Shared docs — any user can generate from any translated document.
     const doc = await db.translatedDocument.findUnique({
       where: { id: input.documentId },
-      select: { id: true, title: true, translatedText: true, ownerId: true },
+      select: { id: true, title: true, translatedText: true },
     });
-    if (!doc || doc.ownerId !== session.user.id) {
-      return NextResponse.json({ error: "Document not found or not yours." }, { status: 404 });
+    if (!doc) {
+      return NextResponse.json({ error: "Document not found." }, { status: 404 });
     }
 
     const platforms = Array.from(new Set(input.platforms));

@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { db } from "@/lib/db";
 import { requireSession, serverError } from "@/lib/api";
+import { logActivity } from "@/lib/activity/log";
 
 export const runtime = "nodejs";
 
@@ -22,13 +23,11 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
       include: { items: { orderBy: { order: "asc" } } },
     });
     if (!source) return NextResponse.json({ error: "Not found" }, { status: 404 });
-    if (source.ownerId !== session.user.id && session.user.role !== "ADMIN") {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-    }
 
     const clone = await db.newsletter.create({
       data: {
         ownerId: session.user.id,
+        lastEditedById: session.user.id,
         title: `${source.title} (copy)`,
         subtitle: source.subtitle,
         heroImageUrl: source.heroImageUrl,
@@ -55,6 +54,15 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
         },
       },
       select: { id: true },
+    });
+
+    void logActivity({
+      actorId: session.user.id,
+      action: "CLONED",
+      entity: "NEWSLETTER",
+      entityId: clone.id,
+      entityLabel: `${source.title} (copy)`,
+      metadata: { sourceId: source.id, sourceTitle: source.title },
     });
 
     return NextResponse.json({ newsletter: clone }, { status: 201 });

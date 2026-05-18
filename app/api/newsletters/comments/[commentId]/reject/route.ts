@@ -5,6 +5,7 @@ import { auth } from "@/lib/auth";
 import { badRequest, serverError } from "@/lib/api";
 import { canManageNewsletter } from "@/lib/newsletter/access";
 import { notifyCommenterOfResolution } from "@/lib/email/commentNotifications";
+import { logActivity } from "@/lib/activity/log";
 
 export const runtime = "nodejs";
 
@@ -46,12 +47,21 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ com
       },
     });
 
+    void logActivity({
+      actorId: session.user.id,
+      action: "REJECTED",
+      entity: "NEWSLETTER_COMMENT",
+      entityId: commentId,
+      entityLabel: `${comment.newsletter.title} — ${comment.field}`,
+      metadata: { newsletterId: comment.newsletterId, field: comment.field },
+    });
+
     const recipientEmail = comment.guestEmail ?? (comment.author?.email ?? null);
     if (recipientEmail) {
       notifyCommenterOfResolution({
         to: recipientEmail,
         newsletterTitle: comment.newsletter.title,
-        selectedText: comment.selectedText,
+        selectedText: comment.selectedText || "[image]",
         body: comment.body,
         resolution: "REJECTED",
         resolutionNote: input.resolutionNote ?? null,

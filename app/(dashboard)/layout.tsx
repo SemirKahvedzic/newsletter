@@ -5,10 +5,12 @@ import { Sidebar } from "@/components/nav/Sidebar";
 import { ThemeToggle } from "@/components/shared/ThemeToggle";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { isSuperAdminSession } from "@/lib/auth/superAdmin";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const session = await auth();
   if (!session?.user) redirect("/login");
+  const superAdmin = isSuperAdminSession(session);
 
   return (
     <div className="min-h-screen bg-background">
@@ -21,7 +23,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
             </Link>
           </div>
           <div className="flex-1 overflow-auto">
-            <Sidebar role={session.user.role} />
+            <Sidebar role={session.user.role} isSuperAdmin={superAdmin} />
           </div>
           <div className="border-t p-4 text-xs">
             <p className="truncate font-medium">{session.user.name ?? session.user.email}</p>

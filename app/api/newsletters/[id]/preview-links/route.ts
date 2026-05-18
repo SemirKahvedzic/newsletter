@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { auth } from "@/lib/auth";
 import { badRequest, serverError } from "@/lib/api";
 import { canManageNewsletter } from "@/lib/newsletter/access";
+import { logActivity } from "@/lib/activity/log";
 
 export const runtime = "nodejs";
 
@@ -33,6 +34,11 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     const access = await canManageNewsletter(newsletterId, session.user.id, session.user.role);
     if (!access.ok) return NextResponse.json({ error: access.reason }, { status: access.reason === "not_found" ? 404 : 403 });
 
+    const newsletter = await db.newsletter.findUnique({
+      where: { id: newsletterId },
+      select: { title: true },
+    });
+
     const link = await db.newsletterPreviewLink.create({
       data: {
         newsletterId,
@@ -42,6 +48,15 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         expiresAt: input.expiresAt,
       },
       select: { id: true, token: true, label: true, expiresAt: true, createdAt: true },
+    });
+
+    void logActivity({
+      actorId: session.user.id,
+      action: "CREATED",
+      entity: "PREVIEW_LINK",
+      entityId: link.id,
+      entityLabel: `${newsletter?.title ?? "Newsletter"}${input.label ? ` — ${input.label}` : ""}`,
+      metadata: { newsletterId, label: input.label ?? null },
     });
 
     return NextResponse.json({ link }, { status: 201 });

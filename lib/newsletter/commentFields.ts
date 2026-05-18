@@ -7,13 +7,15 @@ export type NewsletterForField = {
 
 /**
  * Read the current text of the field a comment targets.
- * Returns null if the target item no longer exists.
+ * Returns null if the target item no longer exists or the field is image-only
+ * (image comments have no text to compare against and can't be auto-applied).
  */
 export function readField(
   newsletter: NewsletterForField,
   comment: Pick<NewsletterComment, "field" | "itemId">,
 ): string | null {
   if (comment.field === "INTRO") return newsletter.intro;
+  if (comment.field === "HERO_IMAGE" || comment.field === "ITEM_IMAGE") return null;
   if (!comment.itemId) return null;
   const item = newsletter.items.find((it) => it.id === comment.itemId);
   if (!item) return null;
@@ -49,5 +51,9 @@ export function fieldUpdate(
 }
 
 export function isItemField(field: CommentField): boolean {
-  return field !== "INTRO";
+  return field !== "INTRO" && field !== "HERO_IMAGE";
+}
+
+export function isImageField(field: CommentField): boolean {
+  return field === "HERO_IMAGE" || field === "ITEM_IMAGE";
 }

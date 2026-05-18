@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { auth } from "@/lib/auth";
 import { serverError } from "@/lib/api";
 import { canManageNewsletter } from "@/lib/newsletter/access";
+import { logActivity } from "@/lib/activity/log";
 
 export const runtime = "nodejs";
 
@@ -14,7 +15,13 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
   try {
     const link = await db.newsletterPreviewLink.findUnique({
       where: { id },
-      select: { id: true, newsletterId: true, revokedAt: true },
+      select: {
+        id: true,
+        newsletterId: true,
+        revokedAt: true,
+        label: true,
+        newsletter: { select: { title: true } },
+      },
     });
     if (!link) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
@@ -25,6 +32,14 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
       await db.newsletterPreviewLink.update({
         where: { id },
         data: { revokedAt: new Date() },
+      });
+      void logActivity({
+        actorId: session.user.id,
+        action: "REVOKED",
+        entity: "PREVIEW_LINK",
+        entityId: id,
+        entityLabel: `${link.newsletter.title}${link.label ? ` — ${link.label}` : ""}`,
+        metadata: { newsletterId: link.newsletterId },
       });
     }
 

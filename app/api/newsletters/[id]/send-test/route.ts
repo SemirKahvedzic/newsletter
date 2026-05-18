@@ -6,6 +6,7 @@ import { badRequest, serverError } from "@/lib/api";
 import { canManageNewsletter } from "@/lib/newsletter/access";
 import { renderNewsletterHtml } from "@/lib/services/newsletter-html.service";
 import { sendEmail } from "@/lib/email/sendEmail";
+import { logActivity } from "@/lib/activity/log";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -76,6 +77,15 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
             : (result.error ?? "Send failed");
       return NextResponse.json({ error: message }, { status: 503 });
     }
+
+    void logActivity({
+      actorId: session.user.id,
+      action: "TEST_SENT",
+      entity: "NEWSLETTER",
+      entityId: id,
+      entityLabel: newsletter.title,
+      metadata: { recipients: input.recipients, note: input.note ?? null },
+    });
 
     return NextResponse.json({ ok: true, id: result.id, recipients: input.recipients });
   } catch (err) {

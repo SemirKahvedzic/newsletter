@@ -5,15 +5,20 @@ import { auth } from "@/lib/auth";
 import { badRequest, serverError } from "@/lib/api";
 import { canManageNewsletter, resolvePreviewToken } from "@/lib/newsletter/access";
 import { notifyAdminsOfNewComment } from "@/lib/email/commentNotifications";
+import { logActivity } from "@/lib/activity/log";
 import { CommentField } from "@prisma/client";
 
 export const runtime = "nodejs";
+
+const IMAGE_FIELDS: CommentField[] = [CommentField.HERO_IMAGE, CommentField.ITEM_IMAGE];
+const isImageField = (f: CommentField) => IMAGE_FIELDS.includes(f);
 
 const createSchema = z
   .object({
     itemId: z.string().min(1).nullable().optional(),
     field: z.nativeEnum(CommentField),
-    selectedText: z.string().min(1).max(2000),
+    // Image comments have no text anchor, so selectedText is optional for them.
+    selectedText: z.string().max(2000).optional(),
     contextBefore: z.string().max(120).optional(),
     contextAfter: z.string().max(120).optional(),
     body: z.string().min(1).max(5000),
@@ -23,8 +28,13 @@ const createSchema = z
     previewToken: z.string().min(16).max(120).optional(),
   })
   .refine(
-    (v) => v.field === "INTRO" || !!v.itemId,
-    { message: "itemId is required for non-INTRO fields", path: ["itemId"] },
+    (v) => isImageField(v.field) || (v.selectedText !== undefined && v.selectedText.length > 0),
+    { message: "selectedText is required for text fields", path: ["selectedText"] },
+  )
+  .refine(
+    // Item-scoped fields (everything except INTRO and HERO_IMAGE) need an itemId.
+    (v) => v.field === "INTRO" || v.field === "HERO_IMAGE" || !!v.itemId,
+    { message: "itemId is required for this field", path: ["itemId"] },
   );
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -79,11 +89,13 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         newsletterId,
         itemId: input.itemId ?? null,
         field: input.field,
-        selectedText: input.selectedText,
+        // Empty string for image comments — column is non-null in the schema.
+        selectedText: input.selectedText ?? "",
         contextBefore: input.contextBefore ?? null,
         contextAfter: input.contextAfter ?? null,
         body: input.body,
-        suggestedText: input.suggestedText ?? null,
+        // Image comments can't be auto-applied, so strip any suggestion.
+        suggestedText: isImageField(input.field) ? null : (input.suggestedText ?? null),
         authorId,
         guestName: authorId ? null : input.guestName,
         guestEmail: authorId ? null : (input.guestEmail ?? null),
@@ -103,12 +115,28 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       },
     });
 
+    void logActivity({
+      actorId: authorId,
+      guestName: authorId ? null : commenterName,
+      action: "CREATED",
+      entity: "NEWSLETTER_COMMENT",
+      entityId: comment.id,
+      entityLabel: `${newsletter.title} — ${input.field}`,
+      metadata: {
+        newsletterId,
+        field: input.field,
+        itemId: input.itemId ?? null,
+        previewLinkId,
+      },
+    });
+
     // Fire-and-forget notification — don't block the response on email delivery.
     notifyAdminsOfNewComment({
       newsletterId,
       newsletterTitle: newsletter.title,
       commenterName,
-      selectedText: input.selectedText,
+      // For image comments there's no text anchor; use a placeholder so the email reads naturally.
+      selectedText: isImageField(input.field) ? "[image]" : (input.selectedText ?? ""),
       body: input.body,
       suggestedText: input.suggestedText ?? null,
     }).catch(() => {

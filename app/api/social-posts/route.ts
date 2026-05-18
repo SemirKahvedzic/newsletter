@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { requireSession, badRequest, serverError } from "@/lib/api";
+import { logActivity } from "@/lib/activity/log";
 
 export const runtime = "nodejs";
 
@@ -28,20 +29,21 @@ const baseSchema = z.object({
 export async function GET() {
   const sessionOrError = await requireSession();
   if (sessionOrError instanceof NextResponse) return sessionOrError;
-  const session = sessionOrError;
 
+  // Collaborative workflow — every authenticated user sees every social post.
   const posts = await db.socialPost.findMany({
-    where: session.user.role === "ADMIN" ? {} : { ownerId: session.user.id },
-    orderBy: { createdAt: "desc" },
+    orderBy: { updatedAt: "desc" },
     select: {
       id: true,
       sourceTitle: true,
       ownerId: true,
       owner: { select: { name: true, email: true } },
+      lastEditedBy: { select: { name: true, email: true } },
       linkedinBody: true,
       instagramBody: true,
       facebookBody: true,
       createdAt: true,
+      updatedAt: true,
     },
   });
 
@@ -60,17 +62,16 @@ export async function POST(req: NextRequest) {
     }
 
     if (input.documentId) {
-      const owned = await db.translatedDocument.count({
-        where: { id: input.documentId, ownerId: session.user.id },
-      });
-      if (owned !== 1) {
-        return NextResponse.json({ error: "Referenced document must belong to you." }, { status: 400 });
+      const exists = await db.translatedDocument.count({ where: { id: input.documentId } });
+      if (exists !== 1) {
+        return NextResponse.json({ error: "Referenced document no longer exists." }, { status: 400 });
       }
     }
 
     const post = await db.socialPost.create({
       data: {
         ownerId: session.user.id,
+        lastEditedById: session.user.id,
         documentId: input.documentId ?? null,
         sourceTitle: input.sourceTitle,
         tonePresetId: input.tonePresetId ?? null,
@@ -85,6 +86,21 @@ export async function POST(req: NextRequest) {
         facebookImages: input.facebook?.images ?? [],
       },
       select: { id: true },
+    });
+
+    void logActivity({
+      actorId: session.user.id,
+      action: "CREATED",
+      entity: "SOCIAL_POST",
+      entityId: post.id,
+      entityLabel: input.sourceTitle,
+      metadata: {
+        platforms: [
+          input.linkedin ? "linkedin" : null,
+          input.instagram ? "instagram" : null,
+          input.facebook ? "facebook" : null,
+        ].filter((p): p is string => p !== null),
+      },
     });
 
     return NextResponse.json({ post }, { status: 201 });

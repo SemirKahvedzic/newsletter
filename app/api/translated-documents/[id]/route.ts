@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { requireSession, badRequest, serverError } from "@/lib/api";
+import { logActivity } from "@/lib/activity/log";
 
 export const runtime = "nodejs";
 
@@ -13,22 +14,21 @@ const patchSchema = z.object({
   abstract: z.string().nullable().optional(),
 });
 
-async function loadOwned(id: string, userId: string) {
-  const doc = await db.translatedDocument.findUnique({ where: { id } });
-  if (!doc) return { error: NextResponse.json({ error: "Not found" }, { status: 404 }) };
-  if (doc.ownerId !== userId) return { error: NextResponse.json({ error: "Forbidden" }, { status: 403 }) };
-  return { doc };
-}
-
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const sessionOrError = await requireSession();
   if (sessionOrError instanceof NextResponse) return sessionOrError;
-  const session = sessionOrError;
   const { id } = await params;
 
-  const r = await loadOwned(id, session.user.id);
-  if (r.error) return r.error;
-  return NextResponse.json({ doc: r.doc });
+  // Any authenticated user can read shared translated docs.
+  const doc = await db.translatedDocument.findUnique({
+    where: { id },
+    include: {
+      owner: { select: { id: true, name: true, email: true } },
+      lastEditedBy: { select: { id: true, name: true, email: true } },
+    },
+  });
+  if (!doc) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  return NextResponse.json({ doc });
 }
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -39,8 +39,13 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
   try {
     const input = patchSchema.parse(await req.json());
-    const r = await loadOwned(id, session.user.id);
-    if (r.error) return r.error;
+
+    // Any authenticated user can edit — confirm it still exists.
+    const existing = await db.translatedDocument.findUnique({
+      where: { id },
+      select: { id: true, title: true },
+    });
+    if (!existing) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
     const doc = await db.translatedDocument.update({
       where: { id },
@@ -48,8 +53,18 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
         ...input,
         translatedChars:
           input.translatedText !== undefined ? input.translatedText.length : undefined,
+        lastEditedById: session.user.id,
       },
     });
+
+    void logActivity({
+      actorId: session.user.id,
+      action: "UPDATED",
+      entity: "TRANSLATED_DOCUMENT",
+      entityId: id,
+      entityLabel: input.title ?? existing.title,
+    });
+
     return NextResponse.json({ doc });
   } catch (err) {
     return badRequest(err);
@@ -63,9 +78,23 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
   const { id } = await params;
 
   try {
-    const r = await loadOwned(id, session.user.id);
-    if (r.error) return r.error;
+    // Delete is destructive — scope it to the creator or an admin.
+    const doc = await db.translatedDocument.findUnique({
+      where: { id },
+      select: { ownerId: true, title: true },
+    });
+    if (!doc) return NextResponse.json({ error: "Not found" }, { status: 404 });
+    if (doc.ownerId !== session.user.id && session.user.role !== "ADMIN") {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
     await db.translatedDocument.delete({ where: { id } });
+    void logActivity({
+      actorId: session.user.id,
+      action: "DELETED",
+      entity: "TRANSLATED_DOCUMENT",
+      entityId: id,
+      entityLabel: doc.title,
+    });
     return new NextResponse(null, { status: 204 });
   } catch (err) {
     return serverError(err);

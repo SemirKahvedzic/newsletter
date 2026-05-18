@@ -47,6 +47,8 @@ export type TranslatedDoc = {
   abstract: string | null;
   translatedChars: number;
   createdAt: string;
+  createdBy: string;
+  isOwn: boolean;
 };
 
 export type SavedNewsletter = {
@@ -55,8 +57,10 @@ export type SavedNewsletter = {
   intro: string;
   itemCount: number;
   createdAt: string;
-  ownerName: string;
-  isOwn: boolean;
+  updatedAt: string;
+  createdBy: string;
+  lastEditedBy: string | null;
+  canDelete: boolean;
 };
 
 type Item = {
@@ -78,6 +82,10 @@ type EditorState = {
   introButtonUrl: string;
   items: Item[];
   footerHtml: string;
+  createdBy: string | null;
+  createdAt: string | null;
+  lastEditedBy: string | null;
+  updatedAt: string | null;
 };
 
 const LIMITS = {
@@ -103,6 +111,10 @@ const EMPTY_EDITOR: EditorState = {
   introButtonUrl: "",
   items: [],
   footerHtml: "",
+  createdBy: null,
+  createdAt: null,
+  lastEditedBy: null,
+  updatedAt: null,
 };
 
 type ImagePickerTarget = { kind: "hero" } | { kind: "item"; index: number };
@@ -195,6 +207,10 @@ export function NewsletterClient({ tonePresets, docs, savedNewsletters }: Props)
         introButtonUrl: "",
         items,
         footerHtml: DEFAULT_FOOTER_HTML,
+        createdBy: null,
+        createdAt: null,
+        lastEditedBy: null,
+        updatedAt: null,
       };
       setEditor(next);
       setSnapshot(JSON.stringify(next));
@@ -337,6 +353,10 @@ export function NewsletterClient({ tonePresets, docs, savedNewsletters }: Props)
         introButtonUrl: n.introButtonUrl ?? "",
         items,
         footerHtml: n.footerHtml ?? "",
+        createdBy: n.owner ? (n.owner.name ?? n.owner.email) : null,
+        createdAt: n.createdAt ?? null,
+        lastEditedBy: n.lastEditedBy ? (n.lastEditedBy.name ?? n.lastEditedBy.email) : null,
+        updatedAt: n.updatedAt ?? null,
       };
       setEditor(next);
       setSnapshot(JSON.stringify(next));
@@ -517,16 +537,12 @@ export function NewsletterClient({ tonePresets, docs, savedNewsletters }: Props)
                 >
                   <Mail className="h-4 w-4 text-muted-foreground" strokeWidth={1.5} />
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <p className="truncate text-sm font-medium">{n.title}</p>
-                      {!n.isOwn ? (
-                        <span className="shrink-0 rounded-sm bg-stone-200 px-1.5 py-0.5 text-[10px] uppercase tracking-wider text-stone-700">
-                          by {n.ownerName}
-                        </span>
-                      ) : null}
-                    </div>
+                    <p className="truncate text-sm font-medium">{n.title}</p>
                     <p className="truncate text-[11px] text-muted-foreground">
-                      {n.itemCount} item{n.itemCount === 1 ? "" : "s"} · {formatDate(n.createdAt)}
+                      {n.itemCount} item{n.itemCount === 1 ? "" : "s"} · Created by {n.createdBy} · {formatDate(n.createdAt)}
+                      {n.lastEditedBy && n.updatedAt !== n.createdAt
+                        ? ` · Last edited by ${n.lastEditedBy} · ${formatDate(n.updatedAt)}`
+                        : ""}
                     </p>
                     {n.intro ? (
                       <p className="mt-1 truncate text-[11px] italic text-muted-foreground">
@@ -534,22 +550,20 @@ export function NewsletterClient({ tonePresets, docs, savedNewsletters }: Props)
                       </p>
                     ) : null}
                   </div>
-                  {n.isOwn ? (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => openSaved(n.id)}
-                      disabled={busyId === n.id}
-                      title="Open in editor"
-                    >
-                      {busyId === n.id ? (
-                        <Loader2 className="mr-2 h-3 w-3 animate-spin" />
-                      ) : (
-                        <FolderOpen className="mr-2 h-3 w-3" />
-                      )}
-                      Open
-                    </Button>
-                  ) : null}
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => openSaved(n.id)}
+                    disabled={busyId === n.id}
+                    title="Open in editor"
+                  >
+                    {busyId === n.id ? (
+                      <Loader2 className="mr-2 h-3 w-3 animate-spin" />
+                    ) : (
+                      <FolderOpen className="mr-2 h-3 w-3" />
+                    )}
+                    Open
+                  </Button>
                   <Button
                     variant="ghost"
                     size="sm"
@@ -582,7 +596,7 @@ export function NewsletterClient({ tonePresets, docs, savedNewsletters }: Props)
                     <Download className="mr-2 h-3 w-3" />
                     .html
                   </Button>
-                  {n.isOwn ? (
+                  {n.canDelete ? (
                     <Button
                       variant="ghost"
                       size="icon"
@@ -733,14 +747,21 @@ function PickerView({
                 />
                 <FileText className="h-4 w-4 text-muted-foreground" strokeWidth={1.5} />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium">
-                    {picked ? (
-                      <span className="mr-2 inline-block rounded-sm bg-champagne/40 px-1.5 py-0.5 text-[10px] font-mono">
-                        #{idx + 1}
+                  <div className="flex items-center gap-2">
+                    <p className="truncate text-sm font-medium">
+                      {picked ? (
+                        <span className="mr-2 inline-block rounded-sm bg-champagne/40 px-1.5 py-0.5 text-[10px] font-mono">
+                          #{idx + 1}
+                        </span>
+                      ) : null}
+                      {d.title}
+                    </p>
+                    {!d.isOwn ? (
+                      <span className="shrink-0 rounded-sm bg-stone-200 px-1.5 py-0.5 text-[10px] uppercase tracking-wider text-stone-700">
+                        by {d.createdBy}
                       </span>
                     ) : null}
-                    {d.title}
-                  </p>
+                  </div>
                   <p className="truncate text-[11px] text-muted-foreground">
                     {d.filename} · {d.translatedChars.toLocaleString()} chars · {formatDate(d.createdAt)}
                   </p>
@@ -841,6 +862,15 @@ function EditorView({
             <p className="text-xs text-muted-foreground">
               {editor.items.length} stories · {saved ? (dirty ? "unsaved changes" : "saved") : "draft"}
             </p>
+            {editor.createdBy ? (
+              <p className="mt-0.5 text-[11px] text-muted-foreground">
+                Created by {editor.createdBy}
+                {editor.createdAt ? ` · ${formatDate(editor.createdAt)}` : ""}
+                {editor.lastEditedBy && editor.updatedAt && editor.updatedAt !== editor.createdAt
+                  ? ` · Last edited by ${editor.lastEditedBy} · ${formatDate(editor.updatedAt)}`
+                  : ""}
+              </p>
+            ) : null}
           </div>
         </div>
         <div className="flex items-center gap-2">

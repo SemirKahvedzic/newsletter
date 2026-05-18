@@ -10,8 +10,7 @@ export default async function NewsletterPage() {
   const [tonePresets, docs, newsletters] = await Promise.all([
     db.tonePreset.findMany({ orderBy: { isDefault: "desc" } }),
     db.translatedDocument.findMany({
-      where: { ownerId: session.user.id },
-      orderBy: { createdAt: "desc" },
+      orderBy: { updatedAt: "desc" },
       select: {
         id: true,
         title: true,
@@ -19,18 +18,21 @@ export default async function NewsletterPage() {
         abstract: true,
         translatedChars: true,
         createdAt: true,
+        ownerId: true,
+        owner: { select: { name: true, email: true } },
       },
     }),
     db.newsletter.findMany({
-      where: session.user.role === "ADMIN" ? {} : { ownerId: session.user.id },
-      orderBy: { createdAt: "desc" },
+      orderBy: { updatedAt: "desc" },
       select: {
         id: true,
         title: true,
         intro: true,
         ownerId: true,
         owner: { select: { name: true, email: true } },
+        lastEditedBy: { select: { name: true, email: true } },
         createdAt: true,
+        updatedAt: true,
         items: { select: { id: true }, orderBy: { order: "asc" } },
       },
     }),
@@ -43,6 +45,8 @@ export default async function NewsletterPage() {
     abstract: d.abstract,
     translatedChars: d.translatedChars,
     createdAt: d.createdAt.toISOString(),
+    createdBy: d.owner.name ?? d.owner.email,
+    isOwn: d.ownerId === session.user.id,
   }));
 
   const saved: SavedNewsletter[] = newsletters.map((n) => ({
@@ -51,8 +55,10 @@ export default async function NewsletterPage() {
     intro: n.intro,
     itemCount: n.items.length,
     createdAt: n.createdAt.toISOString(),
-    ownerName: n.owner.name ?? n.owner.email,
-    isOwn: n.ownerId === session.user.id,
+    updatedAt: n.updatedAt.toISOString(),
+    createdBy: n.owner.name ?? n.owner.email,
+    lastEditedBy: n.lastEditedBy ? (n.lastEditedBy.name ?? n.lastEditedBy.email) : null,
+    canDelete: n.ownerId === session.user.id || session.user.role === "ADMIN",
   }));
 
   return (

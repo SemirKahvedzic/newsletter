@@ -1,7 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { requireSession, badRequest, serverError } from "@/lib/api";
+import { requireSession, badRequest } from "@/lib/api";
+import { logActivity } from "@/lib/activity/log";
 
 export const runtime = "nodejs";
 
@@ -19,11 +20,10 @@ const createSchema = z.object({
 export async function GET() {
   const sessionOrError = await requireSession();
   if (sessionOrError instanceof NextResponse) return sessionOrError;
-  const session = sessionOrError;
 
+  // Translated documents are shared across the team.
   const docs = await db.translatedDocument.findMany({
-    where: { ownerId: session.user.id },
-    orderBy: { createdAt: "desc" },
+    orderBy: { updatedAt: "desc" },
     select: {
       id: true,
       filename: true,
@@ -35,6 +35,8 @@ export async function GET() {
       translatedChars: true,
       createdAt: true,
       updatedAt: true,
+      owner: { select: { name: true, email: true } },
+      lastEditedBy: { select: { name: true, email: true } },
       tonePreset: { select: { name: true } },
     },
   });
@@ -52,6 +54,7 @@ export async function POST(req: NextRequest) {
     const doc = await db.translatedDocument.create({
       data: {
         ownerId: session.user.id,
+        lastEditedById: session.user.id,
         filename: input.filename,
         title: input.title,
         originalText: input.originalText,
@@ -64,6 +67,16 @@ export async function POST(req: NextRequest) {
         tonePresetId: input.tonePresetId ?? null,
       },
     });
+
+    void logActivity({
+      actorId: session.user.id,
+      action: "CREATED",
+      entity: "TRANSLATED_DOCUMENT",
+      entityId: doc.id,
+      entityLabel: input.title,
+      metadata: { filename: input.filename },
+    });
+
     return NextResponse.json({ doc: { id: doc.id } }, { status: 201 });
   } catch (err) {
     return badRequest(err);

@@ -10,8 +10,7 @@ export default async function SocialPage() {
   const [tonePresets, docs, posts] = await Promise.all([
     db.tonePreset.findMany({ orderBy: { isDefault: "desc" } }),
     db.translatedDocument.findMany({
-      where: { ownerId: session.user.id },
-      orderBy: { createdAt: "desc" },
+      orderBy: { updatedAt: "desc" },
       select: {
         id: true,
         title: true,
@@ -19,20 +18,23 @@ export default async function SocialPage() {
         abstract: true,
         translatedChars: true,
         createdAt: true,
+        ownerId: true,
+        owner: { select: { name: true, email: true } },
       },
     }),
     db.socialPost.findMany({
-      where: session.user.role === "ADMIN" ? {} : { ownerId: session.user.id },
-      orderBy: { createdAt: "desc" },
+      orderBy: { updatedAt: "desc" },
       select: {
         id: true,
         sourceTitle: true,
         ownerId: true,
         owner: { select: { name: true, email: true } },
+        lastEditedBy: { select: { name: true, email: true } },
         linkedinBody: true,
         instagramBody: true,
         facebookBody: true,
         createdAt: true,
+        updatedAt: true,
       },
     }),
   ]);
@@ -44,6 +46,8 @@ export default async function SocialPage() {
     abstract: d.abstract,
     translatedChars: d.translatedChars,
     createdAt: d.createdAt.toISOString(),
+    createdBy: d.owner.name ?? d.owner.email,
+    isOwn: d.ownerId === session.user.id,
   }));
 
   const saved: SavedSocialPost[] = posts.map((p) => ({
@@ -53,8 +57,10 @@ export default async function SocialPage() {
     hasInstagram: Boolean(p.instagramBody),
     hasFacebook: Boolean(p.facebookBody),
     createdAt: p.createdAt.toISOString(),
-    ownerName: p.owner.name ?? p.owner.email,
-    isOwn: p.ownerId === session.user.id,
+    updatedAt: p.updatedAt.toISOString(),
+    createdBy: p.owner.name ?? p.owner.email,
+    lastEditedBy: p.lastEditedBy ? (p.lastEditedBy.name ?? p.lastEditedBy.email) : null,
+    canDelete: p.ownerId === session.user.id || session.user.role === "ADMIN",
   }));
 
   return (

@@ -39,7 +39,13 @@ type Newsletter = {
   footerHtml: string | null;
 };
 
-type CommentField = "INTRO" | "ITEM_TITLE" | "ITEM_SUMMARY" | "ITEM_BUTTON_TEXT";
+type CommentField =
+  | "INTRO"
+  | "ITEM_TITLE"
+  | "ITEM_SUMMARY"
+  | "ITEM_BUTTON_TEXT"
+  | "HERO_IMAGE"
+  | "ITEM_IMAGE";
 type CommentStatus = "OPEN" | "ACCEPTED" | "REJECTED" | "STALE";
 
 type Comment = {
@@ -117,7 +123,8 @@ export function NewsletterDetailClient({ newsletter }: { newsletter: Newsletter 
   const commentCountByField = useMemo(() => {
     const m = new Map<string, number>();
     for (const c of open) {
-      const key = c.itemId ? `${c.itemId}:${c.field}` : `INTRO`;
+      // Newsletter-scoped fields (INTRO, HERO_IMAGE) key by field; item-scoped key by itemId:field.
+      const key = c.itemId ? `${c.itemId}:${c.field}` : c.field;
       m.set(key, (m.get(key) ?? 0) + 1);
     }
     return m;
@@ -251,8 +258,10 @@ function NewsletterPreview({
       />
 
       {newsletter.heroImageUrl ? (
-        /* eslint-disable-next-line @next/next/no-img-element */
-        <img src={newsletter.heroImageUrl} alt="" className="block aspect-[2/1] w-full object-cover" />
+        <FieldBlock label="Hero image" badge={commentCounts.get("HERO_IMAGE")}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={newsletter.heroImageUrl} alt="" className="block aspect-[2/1] w-full object-cover" />
+        </FieldBlock>
       ) : newsletter.subtitle ? (
         <div className="px-8 pt-8">
           <span className="inline-block bg-foreground px-3 py-1 text-[10px] uppercase tracking-[0.2em] text-background">
@@ -291,8 +300,10 @@ function NewsletterPreview({
           {newsletter.items.map((item, idx) => (
             <div key={item.id} className="space-y-3">
               {item.imageUrl ? (
-                /* eslint-disable-next-line @next/next/no-img-element */
-                <img src={item.imageUrl} alt="" className="block aspect-[2/1] w-full rounded-md object-cover" />
+                <FieldBlock label="Image" badge={commentCounts.get(`${item.id}:ITEM_IMAGE`)}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={item.imageUrl} alt="" className="block aspect-[2/1] w-full rounded-md object-cover" />
+                </FieldBlock>
               ) : null}
               <FieldBlock label="Title" badge={commentCounts.get(`${item.id}:ITEM_TITLE`)} inline>
                 <h3 className="text-[24px] font-bold leading-snug">{item.title}</h3>
@@ -454,6 +465,7 @@ function CommentCard({
   const author = comment.author?.name ?? comment.author?.email ?? comment.guestName ?? "Guest";
   const item = comment.itemId ? newsletter.items.find((it) => it.id === comment.itemId) : null;
   const fieldLabel = fieldDescription(comment.field, item ? item.order + 1 : null);
+  const isImage = comment.field === "HERO_IMAGE" || comment.field === "ITEM_IMAGE";
 
   return (
     <Card>
@@ -464,7 +476,11 @@ function CommentCard({
         </div>
         <p className="text-[11px] uppercase tracking-wider text-muted-foreground">{fieldLabel}</p>
 
-        <Quote label="Selected">{comment.selectedText}</Quote>
+        {isImage ? (
+          <p className="text-xs italic text-muted-foreground">Comment on image — no text to auto-apply.</p>
+        ) : (
+          <Quote label="Selected">{comment.selectedText}</Quote>
+        )}
 
         <p className="text-sm">{comment.body}</p>
 
@@ -564,6 +580,10 @@ function fieldDescription(field: CommentField, itemNumber: number | null): strin
       return `Item ${itemNumber ?? "?"} · Summary`;
     case "ITEM_BUTTON_TEXT":
       return `Item ${itemNumber ?? "?"} · Button`;
+    case "HERO_IMAGE":
+      return "Hero image";
+    case "ITEM_IMAGE":
+      return `Item ${itemNumber ?? "?"} · Image`;
   }
 }
 

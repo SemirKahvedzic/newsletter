@@ -2,23 +2,22 @@ import { db } from "@/lib/db";
 import type { Role } from "@prisma/client";
 
 /**
- * A user can manage a newsletter's review surface (comments + preview links)
- * if they are the owner OR they have role ADMIN.
+ * Newsletters are collaboratively managed — any authenticated team member can
+ * touch the review surface (comments + preview links). We only need to confirm
+ * the target newsletter still exists. `userId` / `role` are accepted so call
+ * sites don't have to change, but they are no longer used to gate access.
  */
 export async function canManageNewsletter(
   newsletterId: string,
-  userId: string,
-  role: Role,
+  _userId: string,
+  _role: Role,
 ): Promise<{ ok: true; ownerId: string } | { ok: false; reason: "not_found" | "forbidden" }> {
   const newsletter = await db.newsletter.findUnique({
     where: { id: newsletterId },
     select: { ownerId: true },
   });
   if (!newsletter) return { ok: false, reason: "not_found" };
-  if (role === "ADMIN" || newsletter.ownerId === userId) {
-    return { ok: true, ownerId: newsletter.ownerId };
-  }
-  return { ok: false, reason: "forbidden" };
+  return { ok: true, ownerId: newsletter.ownerId };
 }
 
 /**

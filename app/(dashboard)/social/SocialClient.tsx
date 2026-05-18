@@ -48,6 +48,8 @@ export type TranslatedDoc = {
   abstract: string | null;
   translatedChars: number;
   createdAt: string;
+  createdBy: string;
+  isOwn: boolean;
 };
 
 export type SavedSocialPost = {
@@ -57,8 +59,10 @@ export type SavedSocialPost = {
   hasInstagram: boolean;
   hasFacebook: boolean;
   createdAt: string;
-  ownerName: string;
-  isOwn: boolean;
+  updatedAt: string;
+  createdBy: string;
+  lastEditedBy: string | null;
+  canDelete: boolean;
 };
 
 type Platform = "linkedin" | "instagram" | "facebook";
@@ -76,6 +80,10 @@ type EditorState = {
   linkedin: PlatformContent | null;
   instagram: PlatformContent | null;
   facebook: PlatformContent | null;
+  createdBy: string | null;
+  createdAt: string | null;
+  lastEditedBy: string | null;
+  updatedAt: string | null;
 };
 
 const EMPTY_EDITOR: EditorState = {
@@ -85,6 +93,10 @@ const EMPTY_EDITOR: EditorState = {
   linkedin: null,
   instagram: null,
   facebook: null,
+  createdBy: null,
+  createdAt: null,
+  lastEditedBy: null,
+  updatedAt: null,
 };
 
 const PLATFORM_META: Record<
@@ -223,6 +235,10 @@ export function SocialClient({ tonePresets, docs, savedPosts }: Props) {
           : replaceEditor
             ? null
             : editor.facebook,
+        createdBy: replaceEditor ? null : editor.createdBy,
+        createdAt: replaceEditor ? null : editor.createdAt,
+        lastEditedBy: replaceEditor ? null : editor.lastEditedBy,
+        updatedAt: replaceEditor ? null : editor.updatedAt,
       };
       setEditor(next);
       if (replaceEditor) setSnapshot(JSON.stringify(next));
@@ -310,6 +326,10 @@ export function SocialClient({ tonePresets, docs, savedPosts }: Props) {
         facebook: p.facebookBody
           ? { body: p.facebookBody, tags: p.facebookTags ?? "", images: normalizeImages(p.facebookImages) }
           : null,
+        createdBy: p.owner ? (p.owner.name ?? p.owner.email) : null,
+        createdAt: p.createdAt ?? null,
+        lastEditedBy: p.lastEditedBy ? (p.lastEditedBy.name ?? p.lastEditedBy.email) : null,
+        updatedAt: p.updatedAt ?? null,
       };
       setEditor(next);
       setSnapshot(JSON.stringify(next));
@@ -499,39 +519,34 @@ export function SocialClient({ tonePresets, docs, savedPosts }: Props) {
                 >
                   <Share2 className="h-4 w-4 text-muted-foreground" strokeWidth={1.5} />
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <p className="truncate text-sm font-medium">{p.sourceTitle}</p>
-                      {!p.isOwn ? (
-                        <span className="shrink-0 rounded-sm bg-stone-200 px-1.5 py-0.5 text-[10px] uppercase tracking-wider text-stone-700">
-                          by {p.ownerName}
-                        </span>
-                      ) : null}
-                    </div>
+                    <p className="truncate text-sm font-medium">{p.sourceTitle}</p>
                     <p className="mt-0.5 flex items-center gap-2 text-[11px] text-muted-foreground">
-                      <span>{formatDate(p.createdAt)}</span>
-                      <span className="text-foreground/40">·</span>
                       <PlatformChip label="in" on={p.hasLinkedin} />
                       <PlatformChip label="ig" on={p.hasInstagram} />
                       <PlatformChip label="fb" on={p.hasFacebook} />
                     </p>
+                    <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
+                      Created by {p.createdBy} · {formatDate(p.createdAt)}
+                      {p.lastEditedBy && p.updatedAt !== p.createdAt
+                        ? ` · Last edited by ${p.lastEditedBy} · ${formatDate(p.updatedAt)}`
+                        : ""}
+                    </p>
                   </div>
-                  {p.isOwn ? (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => openSaved(p.id)}
-                      disabled={busyId === p.id}
-                      title="Open in editor"
-                    >
-                      {busyId === p.id ? (
-                        <Loader2 className="mr-2 h-3 w-3 animate-spin" />
-                      ) : (
-                        <FolderOpen className="mr-2 h-3 w-3" />
-                      )}
-                      Open
-                    </Button>
-                  ) : null}
-                  {p.isOwn ? (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => openSaved(p.id)}
+                    disabled={busyId === p.id}
+                    title="Open in editor"
+                  >
+                    {busyId === p.id ? (
+                      <Loader2 className="mr-2 h-3 w-3 animate-spin" />
+                    ) : (
+                      <FolderOpen className="mr-2 h-3 w-3" />
+                    )}
+                    Open
+                  </Button>
+                  {p.canDelete ? (
                     <Button
                       variant="ghost"
                       size="icon"
@@ -710,7 +725,14 @@ function PickerView({
                 </span>
                 <FileText className="h-4 w-4 text-muted-foreground" strokeWidth={1.5} />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium">{d.title}</p>
+                  <div className="flex items-center gap-2">
+                    <p className="truncate text-sm font-medium">{d.title}</p>
+                    {!d.isOwn ? (
+                      <span className="shrink-0 rounded-sm bg-stone-200 px-1.5 py-0.5 text-[10px] uppercase tracking-wider text-stone-700">
+                        by {d.createdBy}
+                      </span>
+                    ) : null}
+                  </div>
                   <p className="truncate text-[11px] text-muted-foreground">
                     {d.filename} · {d.translatedChars.toLocaleString()} chars · {formatDate(d.createdAt)}
                   </p>
@@ -780,6 +802,15 @@ function EditorView({
               {available.length} platform{available.length === 1 ? "" : "s"} ·{" "}
               {saved ? (dirty ? "unsaved changes" : "saved") : "draft"}
             </p>
+            {editor.createdBy ? (
+              <p className="mt-0.5 text-[11px] text-muted-foreground">
+                Created by {editor.createdBy}
+                {editor.createdAt ? ` · ${formatDate(editor.createdAt)}` : ""}
+                {editor.lastEditedBy && editor.updatedAt && editor.updatedAt !== editor.createdAt
+                  ? ` · Last edited by ${editor.lastEditedBy} · ${formatDate(editor.updatedAt)}`
+                  : ""}
+              </p>
+            ) : null}
           </div>
         </div>
         <div className="flex items-center gap-2">

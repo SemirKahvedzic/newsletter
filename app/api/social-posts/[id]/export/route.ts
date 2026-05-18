@@ -10,7 +10,6 @@ const platformEnum = z.enum(["linkedin", "instagram", "facebook"]);
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const sessionOrError = await requireSession();
   if (sessionOrError instanceof NextResponse) return sessionOrError;
-  const session = sessionOrError;
   const { id } = await params;
 
   try {
@@ -18,8 +17,6 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 
     const post = await db.socialPost.findUnique({ where: { id } });
     if (!post) return NextResponse.json({ error: "Not found" }, { status: 404 });
-    if (post.ownerId !== session.user.id && session.user.role !== "ADMIN")
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
     const body =
       platform === "linkedin"

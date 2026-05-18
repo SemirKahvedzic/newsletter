@@ -74,6 +74,8 @@ enum CommentField {
   ITEM_TITLE
   ITEM_SUMMARY
   ITEM_BUTTON_TEXT
+  HERO_IMAGE
+  ITEM_IMAGE
 }
 
 enum CommentStatus {
@@ -102,13 +104,17 @@ model User {
   stories             Story[]                     @relation("StoryAuthor")
   reviewed            Story[]                     @relation("StoryReviewer")
   storyFolders        StoryFolder[]
-  translations        TranslatedDocument[]
-  newsletters         Newsletter[]
-  socialPosts         SocialPost[]
+  translations        TranslatedDocument[]        @relation("TranslatedDocCreator")
+  translationsEdited  TranslatedDocument[]        @relation("TranslatedDocLastEditor")
+  newsletters         Newsletter[]                @relation("NewsletterCreator")
+  newslettersEdited   Newsletter[]                @relation("NewsletterLastEditor")
+  socialPosts         SocialPost[]                @relation("SocialPostCreator")
+  socialPostsEdited   SocialPost[]                @relation("SocialPostLastEditor")
   commentsAuthored    NewsletterComment[]         @relation("CommentAuthor")
   commentsResolved    NewsletterComment[]         @relation("CommentResolver")
   commentsApplied     NewsletterCommentApplyLog[]
   previewLinksCreated NewsletterPreviewLink[]
+  activityEvents      ActivityLog[]
   lastSeenAt          DateTime?
   createdAt           DateTime                    @default(now())
 
@@ -261,8 +267,11 @@ model TonePreset {
 
 model TranslatedDocument {
   id              String           @id @default(cuid())
+  // Original creator. Documents are shared — anyone can edit and reference them.
   ownerId         String
-  owner           User             @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  owner           User             @relation("TranslatedDocCreator", fields: [ownerId], references: [id], onDelete: Cascade)
+  lastEditedById  String?
+  lastEditedBy    User?            @relation("TranslatedDocLastEditor", fields: [lastEditedById], references: [id], onDelete: SetNull)
   filename        String // original uploaded filename
   title           String // editable title used in the .docx
   originalText    String           @db.Text
@@ -286,8 +295,11 @@ model TranslatedDocument {
 
 model Newsletter {
   id                 String                  @id @default(cuid())
+  // Original creator. Kept for attribution; everyone can still edit.
   ownerId            String
-  owner              User                    @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  owner              User                    @relation("NewsletterCreator", fields: [ownerId], references: [id], onDelete: Cascade)
+  lastEditedById     String?
+  lastEditedBy       User?                   @relation("NewsletterLastEditor", fields: [lastEditedById], references: [id], onDelete: SetNull)
   title              String // editable name, e.g. "Issue 19 — May"
   subtitle           String? // optional banner subtitle (e.g. "Weekly News", "Special Edition")
   heroImageUrl       String? // banner image at top of the issue
@@ -336,9 +348,12 @@ model NewsletterItem {
 // ─── Social posts (per-translated-doc LinkedIn / Instagram / Facebook copy) ───
 
 model SocialPost {
-  id          String              @id @default(cuid())
-  ownerId     String
-  owner       User                @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  id             String              @id @default(cuid())
+  // Original creator. Kept for attribution; everyone can still edit.
+  ownerId        String
+  owner          User                @relation("SocialPostCreator", fields: [ownerId], references: [id], onDelete: Cascade)
+  lastEditedById String?
+  lastEditedBy   User?               @relation("SocialPostLastEditor", fields: [lastEditedById], references: [id], onDelete: SetNull)
   // Snapshot reference; SetNull preserves the post if source doc is deleted.
   documentId  String?
   document    TranslatedDocument? @relation(fields: [documentId], references: [id], onDelete: SetNull)
@@ -475,4 +490,47 @@ model NewsletterPreviewLink {
   createdAt    DateTime            @default(now())
 
   @@index([newsletterId])
+}
+
+// ─── Activity log (super-admin audit trail) ──────────────────────────────
+
+enum ActivityAction {
+  CREATED
+  UPDATED
+  DELETED
+  CLONED
+  ACCEPTED
+  REJECTED
+  REVOKED
+  TEST_SENT
+}
+
+enum ActivityEntity {
+  TRANSLATED_DOCUMENT
+  NEWSLETTER
+  SOCIAL_POST
+  NEWSLETTER_COMMENT
+  PREVIEW_LINK
+}
+
+model ActivityLog {
+  id          String          @id @default(cuid())
+  // Null when the actor is a public preview-link commenter, or if the user
+  // who took the action has since been deleted.
+  actorId     String?
+  actor       User?           @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  guestName   String?
+  action      ActivityAction
+  entity      ActivityEntity
+  // String (not FK) so logs survive when the referenced entity is deleted.
+  entityId    String
+  // Snapshot of the entity's human label (title/name) at log time.
+  entityLabel String
+  // Arbitrary per-event detail (recipients, target field, suggestedText, etc.).
+  metadata    Json?
+  createdAt   DateTime        @default(now())
+
+  @@index([createdAt])
+  @@index([entity, entityId])
+  @@index([actorId])
 }

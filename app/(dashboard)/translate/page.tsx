@@ -10,8 +10,7 @@ export default async function TranslatePage() {
   const [tonePresets, docs] = await Promise.all([
     db.tonePreset.findMany({ orderBy: { isDefault: "desc" } }),
     db.translatedDocument.findMany({
-      where: { ownerId: session.user.id },
-      orderBy: { createdAt: "desc" },
+      orderBy: { updatedAt: "desc" },
       select: {
         id: true,
         filename: true,
@@ -21,7 +20,11 @@ export default async function TranslatePage() {
         abstract: true,
         originalChars: true,
         translatedChars: true,
+        ownerId: true,
+        owner: { select: { name: true, email: true } },
+        lastEditedBy: { select: { name: true, email: true } },
         createdAt: true,
+        updatedAt: true,
         newsletterItems: {
           select: {
             newsletter: { select: { id: true, title: true } },
@@ -41,6 +44,10 @@ export default async function TranslatePage() {
     originalChars: d.originalChars,
     translatedChars: d.translatedChars,
     createdAt: d.createdAt.toISOString(),
+    updatedAt: d.updatedAt.toISOString(),
+    createdBy: d.owner.name ?? d.owner.email,
+    lastEditedBy: d.lastEditedBy ? (d.lastEditedBy.name ?? d.lastEditedBy.email) : null,
+    canDelete: d.ownerId === session.user.id || session.user.role === "ADMIN",
     newsletters: d.newsletterItems
       .map((it) => it.newsletter)
       .filter((n): n is { id: string; title: string } => n !== null),

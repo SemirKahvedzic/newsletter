@@ -1,0 +1,3 @@
+-- AlterEnum
+ALTER TYPE "CommentField" ADD VALUE 'HERO_IMAGE';
+ALTER TYPE "CommentField" ADD VALUE 'ITEM_IMAGE';

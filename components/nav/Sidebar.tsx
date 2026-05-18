@@ -2,11 +2,17 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, FileText, Settings as SettingsIcon, Users, Languages, Image as ImageIcon, Mail, Share2, Cloud } from "lucide-react";
+import { LayoutDashboard, FileText, ScrollText, Settings as SettingsIcon, Users, Languages, Image as ImageIcon, Mail, Share2, Cloud } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Role } from "@prisma/client";
 
-type Item = { href: string; label: string; icon: typeof LayoutDashboard; adminOnly?: boolean };
+type Item = {
+  href: string;
+  label: string;
+  icon: typeof LayoutDashboard;
+  adminOnly?: boolean;
+  superAdminOnly?: boolean;
+};
 
 const items: Item[] = [
   { href: "/", label: "Overview", icon: LayoutDashboard },
@@ -17,15 +23,20 @@ const items: Item[] = [
   { href: "/newsletter", label: "Newsletter", icon: Mail },
   { href: "/social", label: "Social", icon: Share2 },
   { href: "/users", label: "Users", icon: Users, adminOnly: true },
+  { href: "/logs", label: "Logs", icon: ScrollText, superAdminOnly: true },
   { href: "/settings", label: "Settings", icon: SettingsIcon, adminOnly: true },
 ];
 
-export function Sidebar({ role }: { role: Role }) {
+export function Sidebar({ role, isSuperAdmin }: { role: Role; isSuperAdmin: boolean }) {
   const pathname = usePathname();
   return (
     <nav className="flex flex-col gap-1 p-2">
       {items
-        .filter((item) => !item.adminOnly || role === "ADMIN")
+        .filter((item) => {
+          if (item.superAdminOnly) return isSuperAdmin;
+          if (item.adminOnly) return role === "ADMIN";
+          return true;
+        })
         .map((item) => {
           const Icon = item.icon;
           const active =
