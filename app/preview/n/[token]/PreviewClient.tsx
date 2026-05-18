@@ -97,8 +97,8 @@ export function PreviewClient({
     const rect = range.getBoundingClientRect();
     setAnchor({ field, itemId, selectedText: text, contextBefore, contextAfter });
     setPopupPosition({
-      top: rect.top + window.scrollY - 44,
-      left: rect.left + window.scrollX + rect.width / 2,
+      top: Math.max(8, rect.top - 44),
+      left: rect.left + rect.width / 2,
     });
   }, []);
 
