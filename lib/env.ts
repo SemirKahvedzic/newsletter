@@ -23,6 +23,10 @@ const schema = z.object({
   SUPABASE_S3_SECRET_ACCESS_KEY: z.string().min(1).optional(),
   SUPABASE_PUBLIC_URL: z.string().url().optional(),
 
+  RESEND_API_KEY: z.string().min(1).optional(),
+  EMAIL_FROM: z.string().min(1).optional(),
+  APP_URL: z.string().url().optional(),
+
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
 });
 

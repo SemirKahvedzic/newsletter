@@ -69,30 +69,48 @@ enum StoryFileKind {
   OTHER
 }
 
+enum CommentField {
+  INTRO
+  ITEM_TITLE
+  ITEM_SUMMARY
+  ITEM_BUTTON_TEXT
+}
+
+enum CommentStatus {
+  OPEN
+  ACCEPTED
+  REJECTED
+  STALE
+}
+
 // ─── Auth.js v5 ────────────────────────────────────────────────────────────
 
 model User {
-  id             String    @id @default(cuid())
-  email          String    @unique
-  name           String?
-  image          String?
-  role           Role      @default(MANAGER)
-  hashedPassword String?
-  protected      Boolean   @default(false)   // true = cannot be deleted (seeded super-admin)
-  invitedById    String?
-  invitedBy      User?     @relation("Invitations", fields: [invitedById], references: [id])
-  invitees       User[]    @relation("Invitations")
-  emailVerified  DateTime?
-  accounts       Account[]
-  sessions       Session[]
-  stories        Story[]   @relation("StoryAuthor")
-  reviewed       Story[]   @relation("StoryReviewer")
-  storyFolders   StoryFolder[]
-  translations   TranslatedDocument[]
-  newsletters    Newsletter[]
-  socialPosts    SocialPost[]
-  lastSeenAt     DateTime?
-  createdAt      DateTime  @default(now())
+  id                  String                      @id @default(cuid())
+  email               String                      @unique
+  name                String?
+  image               String?
+  role                Role                        @default(MANAGER)
+  hashedPassword      String?
+  protected           Boolean                     @default(false) // true = cannot be deleted (seeded super-admin)
+  invitedById         String?
+  invitedBy           User?                       @relation("Invitations", fields: [invitedById], references: [id])
+  invitees            User[]                      @relation("Invitations")
+  emailVerified       DateTime?
+  accounts            Account[]
+  sessions            Session[]
+  stories             Story[]                     @relation("StoryAuthor")
+  reviewed            Story[]                     @relation("StoryReviewer")
+  storyFolders        StoryFolder[]
+  translations        TranslatedDocument[]
+  newsletters         Newsletter[]
+  socialPosts         SocialPost[]
+  commentsAuthored    NewsletterComment[]         @relation("CommentAuthor")
+  commentsResolved    NewsletterComment[]         @relation("CommentResolver")
+  commentsApplied     NewsletterCommentApplyLog[]
+  previewLinksCreated NewsletterPreviewLink[]
+  lastSeenAt          DateTime?
+  createdAt           DateTime                    @default(now())
 
   @@index([role])
 }
@@ -133,38 +151,38 @@ model VerificationToken {
 // ─── Editorial ────────────────────────────────────────────────────────────
 
 model Story {
-  id                 String     @id @default(cuid())
-  slug               String     @unique
-  titleIt            String
-  titleEn            String?
-  subtitleIt         String?
-  subtitleEn         String?
-  bodyIt             String     @db.Text
-  bodyEn             String?    @db.Text
-  excerptIt          String?    @db.Text
-  excerptEn          String?    @db.Text
-  category           String?
-  status             StoryStatus @default(DRAFT)
-  syncStatus         SyncStatus  @default(PENDING)
-  contentfulEntryId  String?    @unique
-  contentfulVersion  Int?
-  heroImageId        String?    @unique
-  heroImage          StoryImage? @relation("HeroImage", fields: [heroImageId], references: [id])
-  gallery            StoryImage[] @relation("GalleryImages")
-  authorId           String
-  author             User       @relation("StoryAuthor", fields: [authorId], references: [id])
-  reviewerId         String?
-  reviewer           User?      @relation("StoryReviewer", fields: [reviewerId], references: [id])
-  approvedAt         DateTime?
-  syncedAt           DateTime?
-  publishedAt        DateTime?
-  aiGenerations      AIGeneration[]
-  syncLogs           ContentfulSyncLog[]
-  tonePresetId       String?
-  tonePreset         TonePreset? @relation(fields: [tonePresetId], references: [id])
-  version            Int        @default(0)
-  createdAt          DateTime   @default(now())
-  updatedAt          DateTime   @updatedAt
+  id                String              @id @default(cuid())
+  slug              String              @unique
+  titleIt           String
+  titleEn           String?
+  subtitleIt        String?
+  subtitleEn        String?
+  bodyIt            String              @db.Text
+  bodyEn            String?             @db.Text
+  excerptIt         String?             @db.Text
+  excerptEn         String?             @db.Text
+  category          String?
+  status            StoryStatus         @default(DRAFT)
+  syncStatus        SyncStatus          @default(PENDING)
+  contentfulEntryId String?             @unique
+  contentfulVersion Int?
+  heroImageId       String?             @unique
+  heroImage         StoryImage?         @relation("HeroImage", fields: [heroImageId], references: [id])
+  gallery           StoryImage[]        @relation("GalleryImages")
+  authorId          String
+  author            User                @relation("StoryAuthor", fields: [authorId], references: [id])
+  reviewerId        String?
+  reviewer          User?               @relation("StoryReviewer", fields: [reviewerId], references: [id])
+  approvedAt        DateTime?
+  syncedAt          DateTime?
+  publishedAt       DateTime?
+  aiGenerations     AIGeneration[]
+  syncLogs          ContentfulSyncLog[]
+  tonePresetId      String?
+  tonePreset        TonePreset?         @relation(fields: [tonePresetId], references: [id])
+  version           Int                 @default(0)
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
 
   @@index([status, syncStatus])
   @@index([approvedAt])
@@ -191,48 +209,48 @@ model StoryImage {
 }
 
 model ContentfulSyncLog {
-  id        String   @id @default(cuid())
+  id        String           @id @default(cuid())
   storyId   String?
-  story     Story?   @relation(fields: [storyId], references: [id])
+  story     Story?           @relation(fields: [storyId], references: [id])
   entity    String
   entityId  String?
   action    ContentfulAction
   status    SyncStatus
-  error     String?  @db.Text
+  error     String?          @db.Text
   payload   Json?
-  createdAt DateTime @default(now())
+  createdAt DateTime         @default(now())
 
   @@index([entity, status, createdAt])
 }
 
 model AIGeneration {
-  id               String   @id @default(cuid())
+  id               String             @id @default(cuid())
   type             AIGenerationType
   storyId          String?
-  story            Story?   @relation(fields: [storyId], references: [id])
+  story            Story?             @relation(fields: [storyId], references: [id])
   model            String
   tonePreset       String?
-  input            String   @db.Text
-  output           String?  @db.Text
+  input            String             @db.Text
+  output           String?            @db.Text
   promptTokens     Int?
   outputTokens     Int?
   cacheReadTokens  Int?
   cacheWriteTokens Int?
   status           AIGenerationStatus @default(PENDING)
-  error            String?  @db.Text
+  error            String?            @db.Text
   durationMs       Int?
-  createdAt        DateTime @default(now())
+  createdAt        DateTime           @default(now())
 
   @@index([type, status, createdAt])
 }
 
 model TonePreset {
-  id           String   @id @default(cuid())
-  name         String   @unique
+  id           String               @id @default(cuid())
+  name         String               @unique
   description  String?
-  systemPrompt String   @db.Text
-  isDefault    Boolean  @default(false)
-  createdAt    DateTime @default(now())
+  systemPrompt String               @db.Text
+  isDefault    Boolean              @default(false)
+  createdAt    DateTime             @default(now())
   stories      Story[]
   translations TranslatedDocument[]
   newsletters  Newsletter[]
@@ -242,24 +260,24 @@ model TonePreset {
 // ─── Saved translated documents (the /translate tool history) ─────────────
 
 model TranslatedDocument {
-  id              String      @id @default(cuid())
+  id              String           @id @default(cuid())
   ownerId         String
-  owner           User        @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  filename        String                                      // original uploaded filename
-  title           String                                      // editable title used in the .docx
-  originalText    String      @db.Text
-  translatedText  String      @db.Text
+  owner           User             @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  filename        String // original uploaded filename
+  title           String // editable title used in the .docx
+  originalText    String           @db.Text
+  translatedText  String           @db.Text
   seoTitle        String?
   seoDescription  String?
   abstract        String?
-  originalChars   Int         @default(0)
-  translatedChars Int         @default(0)
+  originalChars   Int              @default(0)
+  translatedChars Int              @default(0)
   tonePresetId    String?
-  tonePreset      TonePreset? @relation(fields: [tonePresetId], references: [id])
+  tonePreset      TonePreset?      @relation(fields: [tonePresetId], references: [id])
   newsletterItems NewsletterItem[]
   socialPosts     SocialPost[]
-  createdAt       DateTime    @default(now())
-  updatedAt       DateTime    @updatedAt
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
 
   @@index([ownerId, createdAt])
 }
@@ -267,16 +285,18 @@ model TranslatedDocument {
 // ─── Newsletter (5 hand-picked translated docs → templated email) ─────────
 
 model Newsletter {
-  id           String           @id @default(cuid())
+  id           String                  @id @default(cuid())
   ownerId      String
-  owner        User             @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  title        String                                              // editable name, e.g. "Issue 19 — May"
-  intro        String           @db.Text                            // 3–5 sentence editorial intro
+  owner        User                    @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  title        String // editable name, e.g. "Issue 19 — May"
+  intro        String                  @db.Text // 3–5 sentence editorial intro
   tonePresetId String?
-  tonePreset   TonePreset?      @relation(fields: [tonePresetId], references: [id])
+  tonePreset   TonePreset?             @relation(fields: [tonePresetId], references: [id])
   items        NewsletterItem[]
-  createdAt    DateTime         @default(now())
-  updatedAt    DateTime         @updatedAt
+  comments     NewsletterComment[]
+  previewLinks NewsletterPreviewLink[]
+  createdAt    DateTime                @default(now())
+  updatedAt    DateTime                @updatedAt
 
   @@index([ownerId, createdAt])
 }
@@ -292,6 +312,7 @@ model NewsletterItem {
   title        String
   summary      String              @db.Text
   buttonText   String
+  comments     NewsletterComment[]
 
   @@index([newsletterId, order])
 }
@@ -299,31 +320,31 @@ model NewsletterItem {
 // ─── Social posts (per-translated-doc LinkedIn / Instagram / Facebook copy) ───
 
 model SocialPost {
-  id            String              @id @default(cuid())
-  ownerId       String
-  owner         User                @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  id          String              @id @default(cuid())
+  ownerId     String
+  owner       User                @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   // Snapshot reference; SetNull preserves the post if source doc is deleted.
-  documentId    String?
-  document      TranslatedDocument? @relation(fields: [documentId], references: [id], onDelete: SetNull)
-  sourceTitle   String                                              // editable title for browsing the list
+  documentId  String?
+  document    TranslatedDocument? @relation(fields: [documentId], references: [id], onDelete: SetNull)
+  sourceTitle String // editable title for browsing the list
 
   // Each platform is nullable so a post can target a subset of platforms.
   // Tags stored as a space-separated string of "#Foo #Bar" for direct copy.
   // Images stored as JSON array of { key, url } from the Supabase image library.
-  linkedinBody    String?             @db.Text
+  linkedinBody    String? @db.Text
   linkedinTags    String?
   linkedinImages  Json?
-  instagramBody   String?             @db.Text
+  instagramBody   String? @db.Text
   instagramTags   String?
   instagramImages Json?
-  facebookBody    String?             @db.Text
+  facebookBody    String? @db.Text
   facebookTags    String?
   facebookImages  Json?
 
-  tonePresetId  String?
-  tonePreset    TonePreset?         @relation(fields: [tonePresetId], references: [id])
-  createdAt     DateTime            @default(now())
-  updatedAt     DateTime            @updatedAt
+  tonePresetId String?
+  tonePreset   TonePreset? @relation(fields: [tonePresetId], references: [id])
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
 
   @@index([ownerId, createdAt])
 }
@@ -348,16 +369,94 @@ model StoryFile {
   id           String        @id @default(cuid())
   folderId     String
   folder       StoryFolder   @relation(fields: [folderId], references: [id], onDelete: Cascade)
-  filename     String                                  // basename, e.g. "hero.jpg"
-  relativePath String                                  // path within the folder, e.g. "images/hero.jpg"
+  filename     String // basename, e.g. "hero.jpg"
+  relativePath String // path within the folder, e.g. "images/hero.jpg"
   mime         String
   bytes        Int
   kind         StoryFileKind
-  storagePath  String                                  // Vercel Blob public URL
-  width        Int?                                    // images only
+  storagePath  String // Vercel Blob public URL
+  width        Int? // images only
   height       Int?
   createdAt    DateTime      @default(now())
 
   @@unique([folderId, relativePath])
   @@index([folderId])
+}
+
+// ─── Newsletter review: comments + preview links ──────────────────────────
+
+model NewsletterComment {
+  id           String          @id @default(cuid())
+  newsletterId String
+  newsletter   Newsletter      @relation(fields: [newsletterId], references: [id], onDelete: Cascade)
+  // itemId null → targets Newsletter.intro
+  itemId       String?
+  item         NewsletterItem? @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  field        CommentField
+
+  // Anchor: exact selected substring + small context window for disambiguation
+  selectedText  String  @db.Text
+  contextBefore String?
+  contextAfter  String?
+
+  body          String  @db.Text
+  // Optional structured suggestion. If present, accepting auto-replaces selectedText.
+  suggestedText String? @db.Text
+
+  status CommentStatus @default(OPEN)
+
+  // Author: either a logged-in User OR a guest who accessed via a preview link
+  authorId   String?
+  author     User?   @relation("CommentAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+  guestName  String?
+  guestEmail String?
+
+  // Which preview link was used (for audit; null = comment from a logged-in admin in dashboard)
+  previewLinkId String?
+  previewLink   NewsletterPreviewLink? @relation(fields: [previewLinkId], references: [id], onDelete: SetNull)
+
+  resolvedById   String?
+  resolvedBy     User?     @relation("CommentResolver", fields: [resolvedById], references: [id], onDelete: SetNull)
+  resolvedAt     DateTime?
+  resolutionNote String?
+
+  applyLogs NewsletterCommentApplyLog[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([newsletterId, status])
+  @@index([previewLinkId])
+}
+
+model NewsletterCommentApplyLog {
+  id          String            @id @default(cuid())
+  commentId   String
+  comment     NewsletterComment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  field       CommentField
+  // Snapshot of which item the field belonged to (preserves audit if item is deleted)
+  itemId      String?
+  fieldBefore String            @db.Text
+  fieldAfter  String            @db.Text
+  appliedById String
+  appliedBy   User              @relation(fields: [appliedById], references: [id])
+  createdAt   DateTime          @default(now())
+
+  @@index([commentId])
+}
+
+model NewsletterPreviewLink {
+  id           String              @id @default(cuid())
+  newsletterId String
+  newsletter   Newsletter          @relation(fields: [newsletterId], references: [id], onDelete: Cascade)
+  token        String              @unique
+  label        String?
+  createdById  String
+  createdBy    User                @relation(fields: [createdById], references: [id])
+  expiresAt    DateTime?
+  revokedAt    DateTime?
+  comments     NewsletterComment[]
+  createdAt    DateTime            @default(now())
+
+  @@index([newsletterId])
 }

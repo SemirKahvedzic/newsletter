@@ -1,0 +1,366 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Loader2, MessageSquarePlus, X } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+
+type CommentField = "INTRO" | "ITEM_TITLE" | "ITEM_SUMMARY" | "ITEM_BUTTON_TEXT";
+
+type Newsletter = {
+  id: string;
+  title: string;
+  intro: string;
+  items: Array<{ id: string; order: number; title: string; summary: string; buttonText: string }>;
+};
+
+type Anchor = {
+  field: CommentField;
+  itemId: string | null;
+  selectedText: string;
+  contextBefore: string;
+  contextAfter: string;
+};
+
+const CONTEXT_LEN = 30;
+const STORAGE_NAME_KEY = "preview:guestName";
+const STORAGE_EMAIL_KEY = "preview:guestEmail";
+
+export function PreviewClient({
+  token,
+  label,
+  newsletter,
+}: {
+  token: string;
+  label: string | null;
+  newsletter: Newsletter;
+}) {
+  const [anchor, setAnchor] = useState<Anchor | null>(null);
+  const [popupPosition, setPopupPosition] = useState<{ top: number; left: number } | null>(null);
+  const [dialogOpen, setDialogOpen] = useState(false);
+
+  const articleRef = useRef<HTMLDivElement>(null);
+
+  const handleMouseUp = useCallback(() => {
+    const selection = window.getSelection();
+    if (!selection || selection.isCollapsed) {
+      setPopupPosition(null);
+      return;
+    }
+    const text = selection.toString();
+    if (!text.trim()) {
+      setPopupPosition(null);
+      return;
+    }
+
+    const range = selection.getRangeAt(0);
+    const fieldEl = findFieldElement(range.startContainer);
+    const endFieldEl = findFieldElement(range.endContainer);
+    if (!fieldEl || fieldEl !== endFieldEl) {
+      setPopupPosition(null);
+      return;
+    }
+
+    const field = fieldEl.dataset.field as CommentField | undefined;
+    if (!field) return;
+    const itemId = fieldEl.dataset.itemId || null;
+    const fullText = fieldEl.textContent ?? "";
+
+    const indexInField = computeOffsetInside(fieldEl, range.startContainer, range.startOffset);
+    const contextBefore = fullText.slice(Math.max(0, indexInField - CONTEXT_LEN), indexInField);
+    const contextAfter = fullText.slice(indexInField + text.length, indexInField + text.length + CONTEXT_LEN);
+
+    const rect = range.getBoundingClientRect();
+    setAnchor({ field, itemId, selectedText: text, contextBefore, contextAfter });
+    setPopupPosition({
+      top: rect.top + window.scrollY - 44,
+      left: rect.left + window.scrollX + rect.width / 2,
+    });
+  }, []);
+
+  useEffect(() => {
+    document.addEventListener("mouseup", handleMouseUp);
+    return () => document.removeEventListener("mouseup", handleMouseUp);
+  }, [handleMouseUp]);
+
+  function openDialog() {
+    if (!anchor) return;
+    setDialogOpen(true);
+    setPopupPosition(null);
+    // Clear selection so the popup doesn't reappear after submit
+    window.getSelection()?.removeAllRanges();
+  }
+
+  return (
+    <div className="mx-auto max-w-3xl px-6">
+      <header className="mb-8 flex flex-wrap items-baseline justify-between gap-3">
+        <div>
+          <p className="eyebrow">Preview · Review</p>
+          <h1 className="font-display text-3xl tracking-tight">{newsletter.title}</h1>
+        </div>
+        {label ? (
+          <span className="rounded-full bg-stone-200 px-3 py-1 text-xs uppercase tracking-wider text-stone-700">
+            {label}
+          </span>
+        ) : null}
+      </header>
+
+      <p className="mb-6 text-xs text-muted-foreground">
+        Select any text and click <strong>Comment</strong> to leave feedback. Your suggestion will be sent to the editor for review.
+      </p>
+
+      <article ref={articleRef} className="rounded-lg border bg-card p-8 shadow-sm">
+        <FieldText field="INTRO" itemId={null} className="whitespace-pre-wrap text-base leading-relaxed">
+          {newsletter.intro}
+        </FieldText>
+
+        <hr className="my-8 border-border" />
+
+        <div className="space-y-10">
+          {newsletter.items.map((item, idx) => (
+            <div key={item.id} className="space-y-3">
+              <div className="flex items-baseline gap-3">
+                <span className="font-mono text-xs text-muted-foreground">{String(idx + 1).padStart(2, "0")}</span>
+                <FieldText
+                  field="ITEM_TITLE"
+                  itemId={item.id}
+                  as="h2"
+                  className="font-display text-xl leading-snug"
+                >
+                  {item.title}
+                </FieldText>
+              </div>
+              <FieldText
+                field="ITEM_SUMMARY"
+                itemId={item.id}
+                className="whitespace-pre-wrap text-[15px] leading-relaxed text-muted-foreground"
+              >
+                {item.summary}
+              </FieldText>
+              <FieldText
+                field="ITEM_BUTTON_TEXT"
+                itemId={item.id}
+                as="span"
+                className="inline-block rounded-md border border-foreground px-3 py-1 text-xs uppercase tracking-wider"
+              >
+                {item.buttonText}
+              </FieldText>
+            </div>
+          ))}
+        </div>
+      </article>
+
+      {popupPosition && anchor ? (
+        <button
+          type="button"
+          onClick={openDialog}
+          style={{ top: popupPosition.top, left: popupPosition.left }}
+          className="fixed z-50 -translate-x-1/2 rounded-md bg-foreground px-3 py-1.5 text-xs font-medium text-background shadow-lg hover:opacity-90"
+        >
+          <MessageSquarePlus className="mr-1 inline h-3.5 w-3.5" />
+          Comment
+        </button>
+      ) : null}
+
+      {dialogOpen && anchor ? (
+        <CommentDialog
+          newsletterId={newsletter.id}
+          token={token}
+          anchor={anchor}
+          onClose={() => {
+            setDialogOpen(false);
+            setAnchor(null);
+          }}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+function FieldText({
+  field,
+  itemId,
+  as = "p",
+  className,
+  children,
+}: {
+  field: CommentField;
+  itemId: string | null;
+  as?: "p" | "h2" | "span" | "div";
+  className?: string;
+  children: React.ReactNode;
+}) {
+  const Tag = as as keyof React.JSX.IntrinsicElements;
+  // Cast through ElementType so TS doesn't choke on the dynamic tag.
+  return (
+    <Tag data-field={field} data-item-id={itemId ?? undefined} className={className}>
+      {children}
+    </Tag>
+  );
+}
+
+function findFieldElement(node: Node | null): HTMLElement | null {
+  let current: Node | null = node;
+  while (current) {
+    if (current instanceof HTMLElement && current.dataset.field) return current;
+    current = current.parentNode;
+  }
+  return null;
+}
+
+/**
+ * Map a (DOM node, offset) inside a field element back to its character offset
+ * within the field's plain-text content. Since each field renders flat text
+ * (no nested formatting), walking children in order and summing lengths works.
+ */
+function computeOffsetInside(fieldEl: HTMLElement, node: Node, offsetInNode: number): number {
+  let offset = 0;
+  const walker = document.createTreeWalker(fieldEl, NodeFilter.SHOW_TEXT);
+  let current: Node | null = walker.nextNode();
+  while (current) {
+    if (current === node) return offset + offsetInNode;
+    offset += (current.textContent ?? "").length;
+    current = walker.nextNode();
+  }
+  // Fallback: caller will still send a valid contextBefore; this only affects context, not selectedText
+  return offset;
+}
+
+// ──────────────────────────────────────────────────────────────────────────
+
+function CommentDialog({
+  newsletterId,
+  token,
+  anchor,
+  onClose,
+}: {
+  newsletterId: string;
+  token: string;
+  anchor: Anchor;
+  onClose: () => void;
+}) {
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [body, setBody] = useState("");
+  const [suggestion, setSuggestion] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    setName(localStorage.getItem(STORAGE_NAME_KEY) ?? "");
+    setEmail(localStorage.getItem(STORAGE_EMAIL_KEY) ?? "");
+  }, []);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!name.trim()) {
+      toast.error("Please enter your name.");
+      return;
+    }
+    if (!body.trim()) {
+      toast.error("Please write a comment.");
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const res = await fetch(`/api/newsletters/${newsletterId}/comments`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          itemId: anchor.itemId,
+          field: anchor.field,
+          selectedText: anchor.selectedText,
+          contextBefore: anchor.contextBefore,
+          contextAfter: anchor.contextAfter,
+          body: body.trim(),
+          suggestedText: suggestion.trim() || null,
+          guestName: name.trim(),
+          guestEmail: email.trim() || undefined,
+          previewToken: token,
+        }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        toast.error(data.error ?? "Could not submit comment");
+        return;
+      }
+      localStorage.setItem(STORAGE_NAME_KEY, name.trim());
+      if (email.trim()) localStorage.setItem(STORAGE_EMAIL_KEY, email.trim());
+      toast.success("Comment sent to the editor for review.");
+      onClose();
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+      <div className="w-full max-w-md rounded-lg bg-background p-6 shadow-xl">
+        <div className="mb-4 flex items-start justify-between">
+          <div>
+            <p className="text-xs uppercase tracking-wider text-muted-foreground">New comment</p>
+            <h2 className="font-display text-lg">Send feedback</h2>
+          </div>
+          <button onClick={onClose} aria-label="Close" className="text-muted-foreground hover:text-foreground">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <div className="mb-4 rounded-md bg-stone-100 p-3">
+          <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Selected</p>
+          <p className="mt-1 text-sm italic">“{anchor.selectedText}”</p>
+        </div>
+
+        <form onSubmit={submit} className="space-y-3">
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <Label htmlFor="name" className="text-xs">Your name *</Label>
+              <Input id="name" value={name} onChange={(e) => setName(e.target.value)} required maxLength={120} className="mt-1" />
+            </div>
+            <div>
+              <Label htmlFor="email" className="text-xs">Email (optional)</Label>
+              <Input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={200} className="mt-1" />
+            </div>
+          </div>
+
+          <div>
+            <Label htmlFor="body" className="text-xs">Comment *</Label>
+            <Textarea
+              id="body"
+              value={body}
+              onChange={(e) => setBody(e.target.value)}
+              required
+              rows={3}
+              maxLength={5000}
+              className="mt-1"
+              placeholder="What's wrong, or what would you change?"
+            />
+          </div>
+
+          <div>
+            <Label htmlFor="suggestion" className="text-xs">Suggested replacement (optional)</Label>
+            <Textarea
+              id="suggestion"
+              value={suggestion}
+              onChange={(e) => setSuggestion(e.target.value)}
+              rows={2}
+              maxLength={5000}
+              className="mt-1"
+              placeholder="If you'd like to suggest exact wording, paste it here. Editor can accept it with one click."
+            />
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2">
+            <Button type="button" variant="outline" onClick={onClose} disabled={submitting}>Cancel</Button>
+            <Button type="submit" disabled={submitting}>
+              {submitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null} Send
+            </Button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}

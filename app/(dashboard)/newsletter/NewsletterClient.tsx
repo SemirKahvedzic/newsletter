@@ -12,6 +12,7 @@ import {
   FolderOpen,
   Loader2,
   Mail,
+  MessageSquare,
   RefreshCw,
   Save,
   Sparkles,
@@ -441,6 +442,15 @@ export function NewsletterClient({ tonePresets, docs, savedNewsletters }: Props)
                       <FolderOpen className="mr-2 h-3 w-3" />
                     )}
                     Open
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => router.push(`/newsletter/${n.id}`)}
+                    title="Open review (comments + preview links)"
+                  >
+                    <MessageSquare className="mr-2 h-3 w-3" />
+                    Review
                   </Button>
                   <Button
                     variant="ghost"
