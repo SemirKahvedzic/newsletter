@@ -22,12 +22,14 @@ export default async function NewsletterPage() {
       },
     }),
     db.newsletter.findMany({
-      where: { ownerId: session.user.id },
+      where: session.user.role === "ADMIN" ? {} : { ownerId: session.user.id },
       orderBy: { createdAt: "desc" },
       select: {
         id: true,
         title: true,
         intro: true,
+        ownerId: true,
+        owner: { select: { name: true, email: true } },
         createdAt: true,
         items: { select: { id: true }, orderBy: { order: "asc" } },
       },
@@ -49,6 +51,8 @@ export default async function NewsletterPage() {
     intro: n.intro,
     itemCount: n.items.length,
     createdAt: n.createdAt.toISOString(),
+    ownerName: n.owner.name ?? n.owner.email,
+    isOwn: n.ownerId === session.user.id,
   }));
 
   return (

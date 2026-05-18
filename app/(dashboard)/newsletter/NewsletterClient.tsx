@@ -55,6 +55,8 @@ export type SavedNewsletter = {
   intro: string;
   itemCount: number;
   createdAt: string;
+  ownerName: string;
+  isOwn: boolean;
 };
 
 type Item = {
@@ -515,7 +517,14 @@ export function NewsletterClient({ tonePresets, docs, savedNewsletters }: Props)
                 >
                   <Mail className="h-4 w-4 text-muted-foreground" strokeWidth={1.5} />
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium">{n.title}</p>
+                    <div className="flex items-center gap-2">
+                      <p className="truncate text-sm font-medium">{n.title}</p>
+                      {!n.isOwn ? (
+                        <span className="shrink-0 rounded-sm bg-stone-200 px-1.5 py-0.5 text-[10px] uppercase tracking-wider text-stone-700">
+                          by {n.ownerName}
+                        </span>
+                      ) : null}
+                    </div>
                     <p className="truncate text-[11px] text-muted-foreground">
                       {n.itemCount} item{n.itemCount === 1 ? "" : "s"} · {formatDate(n.createdAt)}
                     </p>
@@ -525,20 +534,22 @@ export function NewsletterClient({ tonePresets, docs, savedNewsletters }: Props)
                       </p>
                     ) : null}
                   </div>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => openSaved(n.id)}
-                    disabled={busyId === n.id}
-                    title="Open in editor"
-                  >
-                    {busyId === n.id ? (
-                      <Loader2 className="mr-2 h-3 w-3 animate-spin" />
-                    ) : (
-                      <FolderOpen className="mr-2 h-3 w-3" />
-                    )}
-                    Open
-                  </Button>
+                  {n.isOwn ? (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => openSaved(n.id)}
+                      disabled={busyId === n.id}
+                      title="Open in editor"
+                    >
+                      {busyId === n.id ? (
+                        <Loader2 className="mr-2 h-3 w-3 animate-spin" />
+                      ) : (
+                        <FolderOpen className="mr-2 h-3 w-3" />
+                      )}
+                      Open
+                    </Button>
+                  ) : null}
                   <Button
                     variant="ghost"
                     size="sm"
@@ -571,20 +582,22 @@ export function NewsletterClient({ tonePresets, docs, savedNewsletters }: Props)
                     <Download className="mr-2 h-3 w-3" />
                     .html
                   </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="text-destructive hover:text-destructive"
-                    onClick={() => deleteSaved(n.id, n.title)}
-                    disabled={deletingId === n.id}
-                    title="Delete"
-                  >
-                    {deletingId === n.id ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <Trash2 className="h-4 w-4" />
-                    )}
-                  </Button>
+                  {n.isOwn ? (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="text-destructive hover:text-destructive"
+                      onClick={() => deleteSaved(n.id, n.title)}
+                      disabled={deletingId === n.id}
+                      title="Delete"
+                    >
+                      {deletingId === n.id ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <Trash2 className="h-4 w-4" />
+                      )}
+                    </Button>
+                  ) : null}
                 </div>
               ))}
             </CardContent>

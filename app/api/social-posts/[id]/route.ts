@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
+import type { Role } from "@prisma/client";
 import { db } from "@/lib/db";
 import { requireSession, badRequest, serverError } from "@/lib/api";
 
@@ -23,10 +24,10 @@ const patchSchema = z.object({
   facebook: platformPayload.nullable().optional(),
 });
 
-async function loadOwned(id: string, userId: string) {
+async function loadOwned(id: string, userId: string, role?: Role) {
   const post = await db.socialPost.findUnique({ where: { id } });
   if (!post) return { error: NextResponse.json({ error: "Not found" }, { status: 404 }) };
-  if (post.ownerId !== userId)
+  if (post.ownerId !== userId && role !== "ADMIN")
     return { error: NextResponse.json({ error: "Forbidden" }, { status: 403 }) };
   return { post };
 }
@@ -35,7 +36,8 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   const sessionOrError = await requireSession();
   if (sessionOrError instanceof NextResponse) return sessionOrError;
   const { id } = await params;
-  const r = await loadOwned(id, sessionOrError.user.id);
+  // Admins can read any post; managers can only read their own.
+  const r = await loadOwned(id, sessionOrError.user.id, sessionOrError.user.role);
   if (r.error) return r.error;
   return NextResponse.json({ post: r.post });
 }

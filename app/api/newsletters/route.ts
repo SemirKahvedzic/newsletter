@@ -37,12 +37,14 @@ export async function GET() {
   const session = sessionOrError;
 
   const newsletters = await db.newsletter.findMany({
-    where: { ownerId: session.user.id },
+    where: session.user.role === "ADMIN" ? {} : { ownerId: session.user.id },
     orderBy: { createdAt: "desc" },
     select: {
       id: true,
       title: true,
       intro: true,
+      ownerId: true,
+      owner: { select: { name: true, email: true } },
       createdAt: true,
       updatedAt: true,
       items: { select: { id: true }, orderBy: { order: "asc" } },

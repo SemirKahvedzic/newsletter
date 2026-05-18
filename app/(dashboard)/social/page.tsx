@@ -22,11 +22,13 @@ export default async function SocialPage() {
       },
     }),
     db.socialPost.findMany({
-      where: { ownerId: session.user.id },
+      where: session.user.role === "ADMIN" ? {} : { ownerId: session.user.id },
       orderBy: { createdAt: "desc" },
       select: {
         id: true,
         sourceTitle: true,
+        ownerId: true,
+        owner: { select: { name: true, email: true } },
         linkedinBody: true,
         instagramBody: true,
         facebookBody: true,
@@ -51,6 +53,8 @@ export default async function SocialPage() {
     hasInstagram: Boolean(p.instagramBody),
     hasFacebook: Boolean(p.facebookBody),
     createdAt: p.createdAt.toISOString(),
+    ownerName: p.owner.name ?? p.owner.email,
+    isOwn: p.ownerId === session.user.id,
   }));
 
   return (

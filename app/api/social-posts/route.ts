@@ -31,11 +31,13 @@ export async function GET() {
   const session = sessionOrError;
 
   const posts = await db.socialPost.findMany({
-    where: { ownerId: session.user.id },
+    where: session.user.role === "ADMIN" ? {} : { ownerId: session.user.id },
     orderBy: { createdAt: "desc" },
     select: {
       id: true,
       sourceTitle: true,
+      ownerId: true,
+      owner: { select: { name: true, email: true } },
       linkedinBody: true,
       instagramBody: true,
       facebookBody: true,

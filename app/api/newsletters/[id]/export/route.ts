@@ -17,7 +17,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
       include: { items: { orderBy: { order: "asc" } } },
     });
     if (!newsletter) return NextResponse.json({ error: "Not found" }, { status: 404 });
-    if (newsletter.ownerId !== session.user.id)
+    if (newsletter.ownerId !== session.user.id && session.user.role !== "ADMIN")
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
     const html = renderNewsletterHtml({

@@ -57,6 +57,8 @@ export type SavedSocialPost = {
   hasInstagram: boolean;
   hasFacebook: boolean;
   createdAt: string;
+  ownerName: string;
+  isOwn: boolean;
 };
 
 type Platform = "linkedin" | "instagram" | "facebook";
@@ -497,7 +499,14 @@ export function SocialClient({ tonePresets, docs, savedPosts }: Props) {
                 >
                   <Share2 className="h-4 w-4 text-muted-foreground" strokeWidth={1.5} />
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium">{p.sourceTitle}</p>
+                    <div className="flex items-center gap-2">
+                      <p className="truncate text-sm font-medium">{p.sourceTitle}</p>
+                      {!p.isOwn ? (
+                        <span className="shrink-0 rounded-sm bg-stone-200 px-1.5 py-0.5 text-[10px] uppercase tracking-wider text-stone-700">
+                          by {p.ownerName}
+                        </span>
+                      ) : null}
+                    </div>
                     <p className="mt-0.5 flex items-center gap-2 text-[11px] text-muted-foreground">
                       <span>{formatDate(p.createdAt)}</span>
                       <span className="text-foreground/40">·</span>
@@ -506,34 +515,38 @@ export function SocialClient({ tonePresets, docs, savedPosts }: Props) {
                       <PlatformChip label="fb" on={p.hasFacebook} />
                     </p>
                   </div>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => openSaved(p.id)}
-                    disabled={busyId === p.id}
-                    title="Open in editor"
-                  >
-                    {busyId === p.id ? (
-                      <Loader2 className="mr-2 h-3 w-3 animate-spin" />
-                    ) : (
-                      <FolderOpen className="mr-2 h-3 w-3" />
-                    )}
-                    Open
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="text-destructive hover:text-destructive"
-                    onClick={() => deleteSaved(p.id, p.sourceTitle)}
-                    disabled={deletingId === p.id}
-                    title="Delete"
-                  >
-                    {deletingId === p.id ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <Trash2 className="h-4 w-4" />
-                    )}
-                  </Button>
+                  {p.isOwn ? (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => openSaved(p.id)}
+                      disabled={busyId === p.id}
+                      title="Open in editor"
+                    >
+                      {busyId === p.id ? (
+                        <Loader2 className="mr-2 h-3 w-3 animate-spin" />
+                      ) : (
+                        <FolderOpen className="mr-2 h-3 w-3" />
+                      )}
+                      Open
+                    </Button>
+                  ) : null}
+                  {p.isOwn ? (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="text-destructive hover:text-destructive"
+                      onClick={() => deleteSaved(p.id, p.sourceTitle)}
+                      disabled={deletingId === p.id}
+                      title="Delete"
+                    >
+                      {deletingId === p.id ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <Trash2 className="h-4 w-4" />
+                      )}
+                    </Button>
+                  ) : null}
                 </div>
               ))}
             </CardContent>

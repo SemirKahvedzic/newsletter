@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
+import type { Role } from "@prisma/client";
 import { db } from "@/lib/db";
 import { requireSession, badRequest, serverError } from "@/lib/api";
 
@@ -30,7 +31,7 @@ const patchSchema = z.object({
   items: z.array(itemSchema).length(5).optional(),
 });
 
-async function loadOwned(id: string, userId: string) {
+async function loadOwned(id: string, userId: string, role?: Role) {
   const newsletter = await db.newsletter.findUnique({
     where: { id },
     include: {
@@ -39,7 +40,7 @@ async function loadOwned(id: string, userId: string) {
     },
   });
   if (!newsletter) return { error: NextResponse.json({ error: "Not found" }, { status: 404 }) };
-  if (newsletter.ownerId !== userId)
+  if (newsletter.ownerId !== userId && role !== "ADMIN")
     return { error: NextResponse.json({ error: "Forbidden" }, { status: 403 }) };
   return { newsletter };
 }
@@ -49,7 +50,8 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   if (sessionOrError instanceof NextResponse) return sessionOrError;
   const { id } = await params;
 
-  const r = await loadOwned(id, sessionOrError.user.id);
+  // Admins can read any newsletter; managers can only read their own.
+  const r = await loadOwned(id, sessionOrError.user.id, sessionOrError.user.role);
   if (r.error) return r.error;
   return NextResponse.json({ newsletter: r.newsletter });
 }
