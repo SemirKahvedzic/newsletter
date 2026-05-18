@@ -285,18 +285,32 @@ model TranslatedDocument {
 // ─── Newsletter (5 hand-picked translated docs → templated email) ─────────
 
 model Newsletter {
-  id           String                  @id @default(cuid())
-  ownerId      String
-  owner        User                    @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  title        String // editable name, e.g. "Issue 19 — May"
-  intro        String                  @db.Text // 3–5 sentence editorial intro
-  tonePresetId String?
-  tonePreset   TonePreset?             @relation(fields: [tonePresetId], references: [id])
-  items        NewsletterItem[]
-  comments     NewsletterComment[]
-  previewLinks NewsletterPreviewLink[]
-  createdAt    DateTime                @default(now())
-  updatedAt    DateTime                @updatedAt
+  id                 String                  @id @default(cuid())
+  ownerId            String
+  owner              User                    @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  title              String // editable name, e.g. "Issue 19 — May"
+  subtitle           String? // optional banner subtitle (e.g. "Weekly News", "Special Edition")
+  heroImageUrl       String? // banner image at top of the issue
+  intro              String                  @db.Text // 3–5 sentence editorial intro
+  // Optional CTA button rendered immediately after the intro paragraphs
+  introButtonText    String?
+  introButtonUrl     String?
+  // Optional "featured" block rendered between last item and footer.
+  // Kept for legacy newsletters created before footerHtml; new editor uses footerHtml instead.
+  featuredImageUrl   String?
+  featuredTitle      String?
+  featuredBody       String?                 @db.Text
+  featuredButtonText String?
+  featuredLinkUrl    String?
+  // Raw HTML fragment rendered in place of featured block + footer + copyright when set
+  footerHtml         String?                 @db.Text
+  tonePresetId       String?
+  tonePreset         TonePreset?             @relation(fields: [tonePresetId], references: [id])
+  items              NewsletterItem[]
+  comments           NewsletterComment[]
+  previewLinks       NewsletterPreviewLink[]
+  createdAt          DateTime                @default(now())
+  updatedAt          DateTime                @updatedAt
 
   @@index([ownerId, createdAt])
 }
@@ -312,6 +326,8 @@ model NewsletterItem {
   title        String
   summary      String              @db.Text
   buttonText   String
+  imageUrl     String? // hero image for this story
+  linkUrl      String? // CTA button destination
   comments     NewsletterComment[]
 
   @@index([newsletterId, order])

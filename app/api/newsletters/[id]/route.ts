@@ -8,13 +8,25 @@ export const runtime = "nodejs";
 const itemSchema = z.object({
   documentId: z.string().min(1).nullable().optional(),
   title: z.string().min(1).max(200),
-  summary: z.string().min(1).max(600),
+  summary: z.string().min(1).max(1500),
   buttonText: z.string().min(1).max(60),
+  imageUrl: z.string().url().max(2000).nullable().optional(),
+  linkUrl: z.string().url().max(2000).nullable().optional(),
 });
 
 const patchSchema = z.object({
   title: z.string().min(1).max(200).optional(),
-  intro: z.string().min(1).max(1000).optional(),
+  subtitle: z.string().max(120).nullable().optional(),
+  heroImageUrl: z.string().url().max(2000).nullable().optional(),
+  intro: z.string().min(1).max(2000).optional(),
+  introButtonText: z.string().max(60).nullable().optional(),
+  introButtonUrl: z.string().url().max(2000).nullable().optional(),
+  featuredImageUrl: z.string().url().max(2000).nullable().optional(),
+  featuredTitle: z.string().max(200).nullable().optional(),
+  featuredBody: z.string().max(2000).nullable().optional(),
+  featuredButtonText: z.string().max(60).nullable().optional(),
+  featuredLinkUrl: z.string().url().max(2000).nullable().optional(),
+  footerHtml: z.string().max(50_000).nullable().optional(),
   items: z.array(itemSchema).length(5).optional(),
 });
 
@@ -75,7 +87,17 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
         where: { id },
         data: {
           title: input.title,
+          subtitle: input.subtitle,
+          heroImageUrl: input.heroImageUrl,
           intro: input.intro,
+          introButtonText: input.introButtonText,
+          introButtonUrl: input.introButtonUrl,
+          featuredImageUrl: input.featuredImageUrl,
+          featuredTitle: input.featuredTitle,
+          featuredBody: input.featuredBody,
+          featuredButtonText: input.featuredButtonText,
+          featuredLinkUrl: input.featuredLinkUrl,
+          footerHtml: input.footerHtml,
         },
       });
       if (input.items) {
@@ -88,6 +110,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
             title: it.title,
             summary: it.summary,
             buttonText: it.buttonText,
+            imageUrl: it.imageUrl ?? null,
+            linkUrl: it.linkUrl ?? null,
           })),
         });
       }

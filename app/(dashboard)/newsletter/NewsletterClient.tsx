@@ -1,12 +1,15 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
   ArrowDown,
   ArrowUp,
+  Code2,
   Copy,
+  CopyPlus,
   Download,
   FileText,
   FolderOpen,
@@ -14,6 +17,7 @@ import {
   Mail,
   MessageSquare,
   RefreshCw,
+  RotateCcw,
   Save,
   Sparkles,
   Trash2,
@@ -28,6 +32,13 @@ import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn, formatDate, truncate } from "@/lib/utils";
+import { LibraryImagePicker, type LibraryImage } from "@/components/social/LibraryImagePicker";
+import { Image as ImageIcon } from "lucide-react";
+import { DEFAULT_FOOTER_HTML } from "@/lib/services/newsletter-footer-default";
+
+// Monaco can't run on the server (uses window/document); dynamic import avoids
+// the SSR boundary and keeps the bundle out of the initial dashboard chunk.
+const MonacoEditor = dynamic(() => import("@monaco-editor/react"), { ssr: false });
 
 export type TranslatedDoc = {
   id: string;
@@ -51,31 +62,48 @@ type Item = {
   title: string;
   summary: string;
   buttonText: string;
+  imageUrl: string | null;
+  linkUrl: string | null;
 };
 
 type EditorState = {
   newsletterId: string | null;
   title: string;
+  subtitle: string;
+  heroImageUrl: string | null;
   intro: string;
+  introButtonText: string;
+  introButtonUrl: string;
   items: Item[];
+  footerHtml: string;
 };
 
 const LIMITS = {
   title: 80,
-  intro: 500,
+  subtitle: 60,
+  intro: 1500,
   itemTitle: 70,
-  summary: 280,
-  buttonText: 25,
+  summary: 1200,
+  buttonText: 60,
 } as const;
+
+const DEFAULT_SUBTITLE = "Weekly News";
 
 const REQUIRED = 5;
 
 const EMPTY_EDITOR: EditorState = {
   newsletterId: null,
   title: "",
+  subtitle: DEFAULT_SUBTITLE,
+  heroImageUrl: null,
   intro: "",
+  introButtonText: "",
+  introButtonUrl: "",
   items: [],
+  footerHtml: "",
 };
+
+type ImagePickerTarget = { kind: "hero" } | { kind: "item"; index: number };
 
 type Props = {
   tonePresets: TonePreset[];
@@ -97,6 +125,8 @@ export function NewsletterClient({ tonePresets, docs, savedNewsletters }: Props)
   const [saving, setSaving] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [cloningId, setCloningId] = useState<string | null>(null);
+  const [pickerTarget, setPickerTarget] = useState<ImagePickerTarget | null>(null);
 
   const editing = editor.items.length === REQUIRED;
   const editorKey = JSON.stringify(editor);
@@ -150,12 +180,19 @@ export function NewsletterClient({ tonePresets, docs, savedNewsletters }: Props)
         title: it.title,
         summary: it.summary,
         buttonText: it.buttonText,
+        imageUrl: null,
+        linkUrl: null,
       }));
       const next: EditorState = {
         newsletterId: null,
         title: `Roarington Newsletter — ${formatDate(new Date())}`,
+        subtitle: DEFAULT_SUBTITLE,
+        heroImageUrl: null,
         intro: data.template.intro,
+        introButtonText: "",
+        introButtonUrl: "",
         items,
+        footerHtml: DEFAULT_FOOTER_HTML,
       };
       setEditor(next);
       setSnapshot(JSON.stringify(next));
@@ -176,7 +213,12 @@ export function NewsletterClient({ tonePresets, docs, savedNewsletters }: Props)
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           title: editor.title,
+          subtitle: editor.subtitle?.trim() || null,
+          heroImageUrl: editor.heroImageUrl || null,
           intro: editor.intro,
+          introButtonText: editor.introButtonText.trim() || null,
+          introButtonUrl: editor.introButtonUrl.trim() || null,
+          footerHtml: editor.footerHtml.trim() || null,
           tonePresetId,
           items: editor.items,
         }),
@@ -204,7 +246,12 @@ export function NewsletterClient({ tonePresets, docs, savedNewsletters }: Props)
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           title: editor.title,
+          subtitle: editor.subtitle?.trim() || null,
+          heroImageUrl: editor.heroImageUrl || null,
           intro: editor.intro,
+          introButtonText: editor.introButtonText.trim() || null,
+          introButtonUrl: editor.introButtonUrl.trim() || null,
+          footerHtml: editor.footerHtml.trim() || null,
           items: editor.items,
         }),
       });
@@ -239,6 +286,9 @@ export function NewsletterClient({ tonePresets, docs, savedNewsletters }: Props)
         title: it.title,
         summary: it.summary,
         buttonText: it.buttonText,
+        // Preserve any per-item image / link the user already picked
+        imageUrl: editor.items[i]?.imageUrl ?? null,
+        linkUrl: editor.items[i]?.linkUrl ?? null,
       }));
       setEditor((prev) => ({
         ...prev,
@@ -260,19 +310,31 @@ export function NewsletterClient({ tonePresets, docs, savedNewsletters }: Props)
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Failed");
       const n = data.newsletter;
-      const items: Item[] = (n.items as Array<{ documentId: string | null; title: string; summary: string; buttonText: string }>).map(
-        (it) => ({
-          documentId: it.documentId,
-          title: it.title,
-          summary: it.summary,
-          buttonText: it.buttonText,
-        }),
-      );
+      const items: Item[] = (n.items as Array<{
+        documentId: string | null;
+        title: string;
+        summary: string;
+        buttonText: string;
+        imageUrl: string | null;
+        linkUrl: string | null;
+      }>).map((it) => ({
+        documentId: it.documentId,
+        title: it.title,
+        summary: it.summary,
+        buttonText: it.buttonText,
+        imageUrl: it.imageUrl ?? null,
+        linkUrl: it.linkUrl ?? null,
+      }));
       const next: EditorState = {
         newsletterId: n.id,
         title: n.title,
+        subtitle: n.subtitle ?? DEFAULT_SUBTITLE,
+        heroImageUrl: n.heroImageUrl ?? null,
         intro: n.intro,
+        introButtonText: n.introButtonText ?? "",
+        introButtonUrl: n.introButtonUrl ?? "",
         items,
+        footerHtml: n.footerHtml ?? "",
       };
       setEditor(next);
       setSnapshot(JSON.stringify(next));
@@ -282,6 +344,22 @@ export function NewsletterClient({ tonePresets, docs, savedNewsletters }: Props)
       toast.error(err instanceof Error ? err.message : "Failed");
     } finally {
       setBusyId(null);
+    }
+  }
+
+  async function cloneSaved(id: string) {
+    setCloningId(id);
+    try {
+      const res = await fetch(`/api/newsletters/${id}/clone`, { method: "POST" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error ?? "Clone failed");
+      toast.success("Cloned — opening the copy");
+      router.refresh();
+      await openSaved(data.newsletter.id);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Clone failed");
+    } finally {
+      setCloningId(null);
     }
   }
 
@@ -353,6 +431,16 @@ export function NewsletterClient({ tonePresets, docs, savedNewsletters }: Props)
     }));
   }
 
+  function handlePicked(picked: LibraryImage[]) {
+    const first = picked[0];
+    if (!first || !pickerTarget) return;
+    if (pickerTarget.kind === "hero") {
+      setEditor((prev) => ({ ...prev, heroImageUrl: first.url }));
+    } else {
+      updateItem(pickerTarget.index, { imageUrl: first.url });
+    }
+  }
+
   // ──────────────────────────────────────────────────────────────────────
   // Render
   // ──────────────────────────────────────────────────────────────────────
@@ -367,8 +455,16 @@ export function NewsletterClient({ tonePresets, docs, savedNewsletters }: Props)
           generating={generating}
           selectedDocs={selectedDocs}
           onTitle={(v) => setEditor((p) => ({ ...p, title: v }))}
+          onSubtitle={(v) => setEditor((p) => ({ ...p, subtitle: v }))}
           onIntro={(v) => setEditor((p) => ({ ...p, intro: v }))}
+          onIntroButtonText={(v) => setEditor((p) => ({ ...p, introButtonText: v }))}
+          onIntroButtonUrl={(v) => setEditor((p) => ({ ...p, introButtonUrl: v }))}
+          onClearHero={() => setEditor((p) => ({ ...p, heroImageUrl: null }))}
+          onPickHero={() => setPickerTarget({ kind: "hero" })}
+          onPickItemImage={(i) => setPickerTarget({ kind: "item", index: i })}
+          onClearItemImage={(i) => updateItem(i, { imageUrl: null })}
           onItemChange={updateItem}
+          onFooterHtmlChange={(v) => setEditor((p) => ({ ...p, footerHtml: v }))}
           onSaveNew={saveNew}
           onSaveChanges={saveChanges}
           onRegenerate={regenerate}
@@ -455,6 +551,20 @@ export function NewsletterClient({ tonePresets, docs, savedNewsletters }: Props)
                   <Button
                     variant="ghost"
                     size="sm"
+                    onClick={() => cloneSaved(n.id)}
+                    disabled={cloningId === n.id}
+                    title="Clone as a new draft (keeps template, comments and preview links are not copied)"
+                  >
+                    {cloningId === n.id ? (
+                      <Loader2 className="mr-2 h-3 w-3 animate-spin" />
+                    ) : (
+                      <CopyPlus className="mr-2 h-3 w-3" />
+                    )}
+                    Clone
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
                     onClick={() => downloadHtml(n.id, n.title)}
                     title="Download HTML"
                   >
@@ -481,6 +591,15 @@ export function NewsletterClient({ tonePresets, docs, savedNewsletters }: Props)
           </Card>
         )}
       </section>
+
+      <LibraryImagePicker
+        open={pickerTarget !== null}
+        onOpenChange={(o) => {
+          if (!o) setPickerTarget(null);
+        }}
+        maxSelectable={1}
+        onPick={handlePicked}
+      />
     </div>
   );
 }
@@ -658,8 +777,16 @@ function EditorView({
   generating,
   selectedDocs,
   onTitle,
+  onSubtitle,
   onIntro,
+  onIntroButtonText,
+  onIntroButtonUrl,
+  onClearHero,
+  onPickHero,
+  onPickItemImage,
+  onClearItemImage,
   onItemChange,
+  onFooterHtmlChange,
   onSaveNew,
   onSaveChanges,
   onRegenerate,
@@ -673,8 +800,16 @@ function EditorView({
   generating: boolean;
   selectedDocs: TranslatedDoc[];
   onTitle: (v: string) => void;
+  onSubtitle: (v: string) => void;
   onIntro: (v: string) => void;
+  onIntroButtonText: (v: string) => void;
+  onIntroButtonUrl: (v: string) => void;
+  onClearHero: () => void;
+  onPickHero: () => void;
+  onPickItemImage: (idx: number) => void;
+  onClearItemImage: (idx: number) => void;
   onItemChange: (idx: number, patch: Partial<Item>) => void;
+  onFooterHtmlChange: (v: string) => void;
   onSaveNew: () => void;
   onSaveChanges: () => void;
   onRegenerate: () => void;
@@ -734,10 +869,30 @@ function EditorView({
       <Card>
         <CardContent className="space-y-4 pt-6">
           <p className="eyebrow">Header</p>
-          <div className="space-y-2">
-            <Label>Newsletter title</Label>
-            <Input value={editor.title} onChange={(e) => onTitle(e.target.value)} maxLength={LIMITS.title + 20} />
+          <div className="grid gap-3 md:grid-cols-[2fr_1fr]">
+            <div className="space-y-2">
+              <Label>Newsletter title</Label>
+              <Input value={editor.title} onChange={(e) => onTitle(e.target.value)} maxLength={LIMITS.title + 20} />
+            </div>
+            <div className="space-y-2">
+              <Label>Subtitle pill</Label>
+              <Input
+                value={editor.subtitle}
+                onChange={(e) => onSubtitle(e.target.value)}
+                maxLength={LIMITS.subtitle}
+                placeholder={DEFAULT_SUBTITLE}
+              />
+            </div>
           </div>
+
+          <ImageField
+            label="Hero banner image (renders at 600×300 in email)"
+            url={editor.heroImageUrl}
+            onPick={onPickHero}
+            onClear={onClearHero}
+            aspect="2/1"
+          />
+
           <CharField
             label="Intro"
             hint="3–5 sentences. Sets the mood for the issue."
@@ -745,8 +900,27 @@ function EditorView({
             value={editor.intro}
             onChange={onIntro}
             multiline
-            rows={4}
+            rows={5}
           />
+
+          <div className="grid gap-3 md:grid-cols-[1fr_2fr]">
+            <CharField
+              label="Intro button text (optional)"
+              limit={LIMITS.buttonText}
+              value={editor.introButtonText}
+              onChange={onIntroButtonText}
+            />
+            <div className="space-y-2">
+              <Label>Intro button URL</Label>
+              <Input
+                type="url"
+                value={editor.introButtonUrl}
+                onChange={(e) => onIntroButtonUrl(e.target.value)}
+                placeholder="https://www.roarington.com/…"
+                maxLength={2000}
+              />
+            </div>
+          </div>
         </CardContent>
       </Card>
 
@@ -765,6 +939,15 @@ function EditorView({
                     {source ? `Source: ${source.title}` : "Source: (unlinked)"}
                   </p>
                 </div>
+
+                <ImageField
+                  label="Story image (renders at 600×300 in email)"
+                  url={it.imageUrl}
+                  onPick={() => onPickItemImage(i)}
+                  onClear={() => onClearItemImage(i)}
+                  aspect="2/1"
+                />
+
                 <CharField
                   label="Title"
                   limit={LIMITS.itemTitle}
@@ -772,24 +955,133 @@ function EditorView({
                   onChange={(v) => onItemChange(i, { title: v })}
                 />
                 <CharField
-                  label="Summary (2–3 sentences)"
+                  label="Summary"
+                  hint="Paragraph or two of editorial body. Blank lines separate paragraphs in the rendered email."
                   limit={LIMITS.summary}
                   value={it.summary}
                   onChange={(v) => onItemChange(i, { summary: v })}
                   multiline
-                  rows={3}
+                  rows={5}
                 />
-                <CharField
-                  label="Button text"
-                  limit={LIMITS.buttonText}
-                  value={it.buttonText}
-                  onChange={(v) => onItemChange(i, { buttonText: v })}
-                />
+
+                <div className="grid gap-3 md:grid-cols-[1fr_2fr]">
+                  <CharField
+                    label="Button text"
+                    limit={LIMITS.buttonText}
+                    value={it.buttonText}
+                    onChange={(v) => onItemChange(i, { buttonText: v })}
+                  />
+                  <div className="space-y-2">
+                    <Label>Button link URL</Label>
+                    <Input
+                      type="url"
+                      value={it.linkUrl ?? ""}
+                      onChange={(e) => onItemChange(i, { linkUrl: e.target.value || null })}
+                      placeholder="https://www.roarington.com/…"
+                      maxLength={2000}
+                    />
+                  </div>
+                </div>
               </CardContent>
             </Card>
           );
         })}
       </div>
+
+      <Card>
+        <CardContent className="space-y-3 pt-6">
+          <div className="flex items-baseline justify-between gap-3">
+            <div>
+              <p className="eyebrow">Footer & featured block (HTML)</p>
+              <p className="text-[11px] text-muted-foreground">
+                Free-form HTML rendered below the stories. Replaces the default featured + footer.
+                Leave blank to use the auto-generated footer.
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                if (editor.footerHtml.trim() && !confirm("Replace current footer HTML with the default template?")) return;
+                onFooterHtmlChange(DEFAULT_FOOTER_HTML);
+              }}
+              title="Replace with default template"
+            >
+              <RotateCcw className="mr-2 h-3 w-3" />
+              Load default
+            </Button>
+          </div>
+
+          <div className="overflow-hidden rounded-md border">
+            <div className="flex items-center justify-between border-b bg-muted/40 px-3 py-1.5 text-[11px] text-muted-foreground">
+              <span className="inline-flex items-center gap-1.5">
+                <Code2 className="h-3 w-3" /> HTML
+              </span>
+              <span>{editor.footerHtml.length.toLocaleString()} chars</span>
+            </div>
+            <MonacoEditor
+              height="420px"
+              defaultLanguage="html"
+              value={editor.footerHtml}
+              onChange={(v) => onFooterHtmlChange(v ?? "")}
+              theme="vs"
+              options={{
+                minimap: { enabled: false },
+                fontSize: 13,
+                wordWrap: "on",
+                lineNumbers: "on",
+                scrollBeyondLastLine: false,
+                automaticLayout: true,
+                tabSize: 2,
+              }}
+            />
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+function ImageField({
+  label,
+  url,
+  onPick,
+  onClear,
+  aspect,
+}: {
+  label: string;
+  url: string | null;
+  onPick: () => void;
+  onClear: () => void;
+  aspect: string;
+}) {
+  return (
+    <div className="space-y-2">
+      <Label>{label}</Label>
+      {url ? (
+        <div className="space-y-2">
+          <div
+            className="relative w-full overflow-hidden rounded-md border bg-muted"
+            style={{ aspectRatio: aspect }}
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={url} alt="" className="h-full w-full object-cover" />
+          </div>
+          <div className="flex gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={onPick}>
+              <ImageIcon className="mr-2 h-3.5 w-3.5" /> Replace
+            </Button>
+            <Button type="button" variant="ghost" size="sm" onClick={onClear}>
+              <X className="mr-2 h-3.5 w-3.5" /> Remove
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <Button type="button" variant="outline" size="sm" onClick={onPick}>
+          <ImageIcon className="mr-2 h-3.5 w-3.5" /> Pick image from library
+        </Button>
+      )}
     </div>
   );
 }

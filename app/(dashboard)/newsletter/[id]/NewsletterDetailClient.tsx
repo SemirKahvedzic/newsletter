@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Copy, Loader2, RefreshCw, Trash2 } from "lucide-react";
+import { Copy, Loader2, RefreshCw, Send, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,12 +10,33 @@ import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent } from "@/components/ui/card";
 import { cn, formatDate, truncate } from "@/lib/utils";
+import { BRAND_LOGO_SVG } from "@/lib/services/newsletter-brand-logo";
 
 type Newsletter = {
   id: string;
   title: string;
+  subtitle: string | null;
+  heroImageUrl: string | null;
   intro: string;
-  items: Array<{ id: string; order: number; title: string; summary: string; buttonText: string }>;
+  introButtonText: string | null;
+  introButtonUrl: string | null;
+  items: Array<{
+    id: string;
+    order: number;
+    title: string;
+    summary: string;
+    buttonText: string;
+    imageUrl: string | null;
+    linkUrl: string | null;
+  }>;
+  featured: {
+    imageUrl: string | null;
+    title: string | null;
+    body: string | null;
+    buttonText: string | null;
+    linkUrl: string | null;
+  };
+  footerHtml: string | null;
 };
 
 type CommentField = "INTRO" | "ITEM_TITLE" | "ITEM_SUMMARY" | "ITEM_BUTTON_TEXT";
@@ -152,7 +173,8 @@ export function NewsletterDetailClient({ newsletter }: { newsletter: Newsletter 
             <TabsTrigger value="comments" className="flex-1">
               Comments {open.length > 0 ? `(${open.length})` : ""}
             </TabsTrigger>
-            <TabsTrigger value="links" className="flex-1">Preview links</TabsTrigger>
+            <TabsTrigger value="links" className="flex-1">Links</TabsTrigger>
+            <TabsTrigger value="test" className="flex-1">Test send</TabsTrigger>
           </TabsList>
 
           <TabsContent value="comments" className="space-y-3">
@@ -201,6 +223,10 @@ export function NewsletterDetailClient({ newsletter }: { newsletter: Newsletter 
           <TabsContent value="links" className="space-y-3">
             <PreviewLinksPanel newsletterId={newsletter.id} links={links} onChange={fetchLinks} />
           </TabsContent>
+
+          <TabsContent value="test" className="space-y-3">
+            <TestSendPanel newsletterId={newsletter.id} />
+          </TabsContent>
         </Tabs>
       </aside>
     </div>
@@ -217,37 +243,165 @@ function NewsletterPreview({
   commentCounts: Map<string, number>;
 }) {
   return (
-    <article className="rounded-lg border bg-card p-8 shadow-sm">
-      <p className="eyebrow">Editorial</p>
-      <h2 className="font-display text-2xl tracking-tight">{newsletter.title}</h2>
+    <article className="mx-auto w-full max-w-[600px] overflow-hidden rounded-lg border bg-card font-['Arial'] shadow-sm">
+      <div
+        className="border-b px-8 py-5 text-center"
+        // eslint-disable-next-line react/no-danger
+        dangerouslySetInnerHTML={{ __html: BRAND_LOGO_SVG }}
+      />
 
-      <FieldBlock label="Intro" badge={commentCounts.get("INTRO")}>
-        <p className="whitespace-pre-wrap text-[15px] leading-relaxed text-foreground">{newsletter.intro}</p>
-      </FieldBlock>
+      {newsletter.heroImageUrl ? (
+        <div className="relative">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={newsletter.heroImageUrl} alt="" className="block aspect-[2/1] w-full object-cover" />
+          {newsletter.subtitle ? (
+            <span className="absolute bottom-3 left-4 inline-block bg-foreground px-3 py-1 text-[10px] uppercase tracking-[0.2em] text-background">
+              {newsletter.subtitle}
+            </span>
+          ) : null}
+        </div>
+      ) : newsletter.subtitle ? (
+        <div className="px-8 pt-8">
+          <span className="inline-block bg-foreground px-3 py-1 text-[10px] uppercase tracking-[0.2em] text-background">
+            {newsletter.subtitle}
+          </span>
+        </div>
+      ) : null}
 
-      <hr className="my-8 border-border" />
+      <div className="p-8">
+        <FieldBlock label="Intro" badge={commentCounts.get("INTRO")}>
+          <p className="whitespace-pre-wrap text-justify text-[16px] leading-relaxed text-foreground">{newsletter.intro}</p>
+        </FieldBlock>
 
-      <div className="space-y-8">
-        {newsletter.items.map((item, idx) => (
-          <div key={item.id} className="space-y-3">
-            <div className="flex items-baseline gap-3">
-              <span className="font-mono text-xs text-muted-foreground">{String(idx + 1).padStart(2, "0")}</span>
-              <FieldBlock label="Title" badge={commentCounts.get(`${item.id}:ITEM_TITLE`)} inline>
-                <h3 className="font-display text-xl leading-snug">{item.title}</h3>
-              </FieldBlock>
-            </div>
-            <FieldBlock label="Summary" badge={commentCounts.get(`${item.id}:ITEM_SUMMARY`)}>
-              <p className="whitespace-pre-wrap text-[15px] leading-relaxed text-muted-foreground">{item.summary}</p>
-            </FieldBlock>
-            <FieldBlock label="Button" badge={commentCounts.get(`${item.id}:ITEM_BUTTON_TEXT`)} inline>
-              <span className="inline-block rounded-md border border-foreground px-3 py-1 text-xs uppercase tracking-wider">
-                {item.buttonText}
+        {newsletter.introButtonText ? (
+          <div className="mt-4 text-center">
+            {newsletter.introButtonUrl ? (
+              <a
+                href={newsletter.introButtonUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-block rounded-md bg-foreground px-5 py-3 text-xs uppercase tracking-[0.12em] text-background"
+              >
+                {newsletter.introButtonText}
+              </a>
+            ) : (
+              <span className="inline-block rounded-md bg-foreground px-5 py-3 text-xs uppercase tracking-[0.12em] text-background">
+                {newsletter.introButtonText}
               </span>
-            </FieldBlock>
+            )}
           </div>
-        ))}
+        ) : null}
+
+        <hr className="my-8 border-border" />
+
+        <div className="space-y-10">
+          {newsletter.items.map((item, idx) => (
+            <div key={item.id} className="space-y-3">
+              {item.imageUrl ? (
+                /* eslint-disable-next-line @next/next/no-img-element */
+                <img src={item.imageUrl} alt="" className="block aspect-[2/1] w-full rounded-md object-cover" />
+              ) : null}
+              <FieldBlock label="Title" badge={commentCounts.get(`${item.id}:ITEM_TITLE`)} inline>
+                <h3 className="text-[24px] font-bold leading-snug">{item.title}</h3>
+              </FieldBlock>
+              <FieldBlock label="Summary" badge={commentCounts.get(`${item.id}:ITEM_SUMMARY`)}>
+                <p className="whitespace-pre-wrap text-justify text-[16px] leading-relaxed text-muted-foreground">{item.summary}</p>
+              </FieldBlock>
+              <div className="text-center">
+                <FieldBlock label="Button" badge={commentCounts.get(`${item.id}:ITEM_BUTTON_TEXT`)} inline>
+                  {item.linkUrl ? (
+                    <a
+                      href={item.linkUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      title={item.linkUrl}
+                      className="inline-block rounded-md bg-foreground px-5 py-3 text-xs uppercase tracking-[0.12em] text-background"
+                    >
+                      {item.buttonText}
+                    </a>
+                  ) : (
+                    <span className="inline-block rounded-md bg-foreground px-5 py-3 text-xs uppercase tracking-[0.12em] text-background">
+                      {item.buttonText}
+                    </span>
+                  )}
+                </FieldBlock>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {newsletter.footerHtml?.trim() ? (
+          <FooterHtmlPreview html={newsletter.footerHtml} />
+        ) : (
+          <FeaturedPreview featured={newsletter.featured} />
+        )}
       </div>
     </article>
+  );
+}
+
+function FooterHtmlPreview({ html }: { html: string }) {
+  // Render in an iframe so the user's <style> rules don't leak into the dashboard.
+  const srcDoc = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0">${html}</body></html>`;
+  return (
+    <div className="mt-10">
+      <p className="mb-2 text-[10px] uppercase tracking-wider text-muted-foreground">Custom footer (HTML)</p>
+      <iframe
+        title="Newsletter footer preview"
+        srcDoc={srcDoc}
+        sandbox="allow-same-origin"
+        className="block w-full rounded-md border bg-stone-100"
+        style={{ height: "900px" }}
+      />
+    </div>
+  );
+}
+
+function FeaturedPreview({
+  featured,
+}: {
+  featured: Newsletter["featured"];
+}) {
+  const hasContent =
+    featured.imageUrl || featured.title || featured.body || featured.buttonText;
+  if (!hasContent) return null;
+
+  return (
+    <div className="mt-10 rounded-md bg-stone-100 p-6 text-center">
+      <p className="mb-3 text-[10px] uppercase tracking-wider text-muted-foreground">Featured</p>
+      {featured.imageUrl ? (
+        /* eslint-disable-next-line @next/next/no-img-element */
+        <img
+          src={featured.imageUrl}
+          alt=""
+          className="mx-auto mb-4 aspect-[4/3] w-48 rounded-md object-cover"
+        />
+      ) : null}
+      {featured.title ? (
+        <h4 className="mb-2 text-[24px] font-bold leading-snug">{featured.title}</h4>
+      ) : null}
+      {featured.body ? (
+        <p className="mx-auto mb-4 max-w-md whitespace-pre-wrap text-[16px] leading-relaxed text-muted-foreground">
+          {featured.body}
+        </p>
+      ) : null}
+      {featured.buttonText ? (
+        featured.linkUrl ? (
+          <a
+            href={featured.linkUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-block rounded-md bg-foreground px-4 py-2 text-xs uppercase tracking-wider text-background"
+          >
+            {featured.buttonText}
+          </a>
+        ) : (
+          <span className="inline-block rounded-md bg-foreground px-4 py-2 text-xs uppercase tracking-wider text-background">
+            {featured.buttonText}
+          </span>
+        )
+      ) : null}
+    </div>
   );
 }
 
@@ -573,6 +727,99 @@ function PreviewLinksPanel({
           })}
         </ul>
       )}
+    </div>
+  );
+}
+
+// ──────────────────────────────────────────────────────────────────────────
+
+function TestSendPanel({ newsletterId }: { newsletterId: string }) {
+  const [recipients, setRecipients] = useState("");
+  const [note, setNote] = useState("");
+  const [sending, setSending] = useState(false);
+  const [lastSent, setLastSent] = useState<string[] | null>(null);
+
+  async function send() {
+    const list = recipients
+      .split(/[,\s\n]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (list.length === 0) {
+      toast.error("Enter at least one email address.");
+      return;
+    }
+    if (list.length > 5) {
+      toast.error("Up to 5 recipients per test send.");
+      return;
+    }
+
+    setSending(true);
+    try {
+      const res = await fetch(`/api/newsletters/${newsletterId}/send-test`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ recipients: list, note: note.trim() || undefined }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toast.error(data.error ?? "Send failed");
+        return;
+      }
+      toast.success(`Test sent to ${list.length} recipient${list.length === 1 ? "" : "s"}`);
+      setLastSent(list);
+    } finally {
+      setSending(false);
+    }
+  }
+
+  return (
+    <div className="space-y-3">
+      <Card>
+        <CardContent className="space-y-3 p-4">
+          <p className="text-xs text-muted-foreground">
+            Send a real email with the rendered newsletter to up to 5 reviewers. The recipient gets the email exactly as
+            subscribers will, prefixed with <strong>[TEST]</strong> and a small banner identifying the sender.
+          </p>
+
+          <div>
+            <Label htmlFor="recipients" className="text-xs">Recipients</Label>
+            <Textarea
+              id="recipients"
+              value={recipients}
+              onChange={(e) => setRecipients(e.target.value)}
+              placeholder="reviewer@roarington.com, another@partner.com"
+              rows={2}
+              className="mt-1 text-sm"
+            />
+            <p className="mt-1 text-[10px] text-muted-foreground">Comma or newline separated. Max 5.</p>
+          </div>
+
+          <div>
+            <Label htmlFor="note" className="text-xs">Note (optional)</Label>
+            <Textarea
+              id="note"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder="Please review by Thursday — focus on the intro and second story."
+              rows={3}
+              maxLength={500}
+              className="mt-1 text-sm"
+            />
+            <p className="mt-1 text-[10px] text-muted-foreground">Shown in a yellow banner at the top of the email.</p>
+          </div>
+
+          <Button onClick={send} disabled={sending} size="sm" className="w-full">
+            {sending ? <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" /> : <Send className="mr-2 h-3.5 w-3.5" />}
+            Send test
+          </Button>
+        </CardContent>
+      </Card>
+
+      {lastSent ? (
+        <p className="text-xs text-muted-foreground">
+          Last sent to: {lastSent.join(", ")}
+        </p>
+      ) : null}
     </div>
   );
 }

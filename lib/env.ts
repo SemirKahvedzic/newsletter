@@ -27,6 +27,13 @@ const schema = z.object({
   EMAIL_FROM: z.string().min(1).optional(),
   APP_URL: z.string().url().optional(),
 
+  // Public Roarington site (used for footer nav in newsletter HTML)
+  SITE_URL: z.string().url().default("https://www.roarington.com"),
+  SOCIAL_FACEBOOK_URL: z.string().url().optional(),
+  SOCIAL_INSTAGRAM_URL: z.string().url().optional(),
+  SOCIAL_YOUTUBE_URL: z.string().url().optional(),
+  SOCIAL_LINKEDIN_URL: z.string().url().optional(),
+
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
 });
 

@@ -7,14 +7,35 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { BRAND_LOGO_SVG } from "@/lib/services/newsletter-brand-logo";
 
 type CommentField = "INTRO" | "ITEM_TITLE" | "ITEM_SUMMARY" | "ITEM_BUTTON_TEXT";
 
 type Newsletter = {
   id: string;
   title: string;
+  subtitle: string | null;
+  heroImageUrl: string | null;
   intro: string;
-  items: Array<{ id: string; order: number; title: string; summary: string; buttonText: string }>;
+  introButtonText: string | null;
+  introButtonUrl: string | null;
+  items: Array<{
+    id: string;
+    order: number;
+    title: string;
+    summary: string;
+    buttonText: string;
+    imageUrl: string | null;
+    linkUrl: string | null;
+  }>;
+  featured: {
+    imageUrl: string | null;
+    title: string | null;
+    body: string | null;
+    buttonText: string | null;
+    linkUrl: string | null;
+  };
+  footerHtml: string | null;
 };
 
 type Anchor = {
@@ -95,7 +116,7 @@ export function PreviewClient({
   }
 
   return (
-    <div className="mx-auto max-w-3xl px-6">
+    <div className="mx-auto w-full max-w-[600px] px-4">
       <header className="mb-8 flex flex-wrap items-baseline justify-between gap-3">
         <div>
           <p className="eyebrow">Preview · Review</p>
@@ -112,44 +133,98 @@ export function PreviewClient({
         Select any text and click <strong>Comment</strong> to leave feedback. Your suggestion will be sent to the editor for review.
       </p>
 
-      <article ref={articleRef} className="rounded-lg border bg-card p-8 shadow-sm">
-        <FieldText field="INTRO" itemId={null} className="whitespace-pre-wrap text-base leading-relaxed">
-          {newsletter.intro}
-        </FieldText>
+      <article ref={articleRef} className="overflow-hidden rounded-lg border bg-card font-['Arial'] shadow-sm">
+        <div
+          className="border-b px-8 py-5 text-center"
+          // eslint-disable-next-line react/no-danger
+          dangerouslySetInnerHTML={{ __html: BRAND_LOGO_SVG }}
+        />
 
-        <hr className="my-8 border-border" />
+        {newsletter.heroImageUrl ? (
+          <div className="relative">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={newsletter.heroImageUrl} alt="" className="block aspect-[2/1] w-full object-cover" />
+            {newsletter.subtitle ? (
+              <span className="absolute bottom-3 left-4 inline-block bg-foreground px-3 py-1 text-[10px] uppercase tracking-[0.2em] text-background">
+                {newsletter.subtitle}
+              </span>
+            ) : null}
+          </div>
+        ) : newsletter.subtitle ? (
+          <div className="px-8 pt-8">
+            <span className="inline-block bg-foreground px-3 py-1 text-[10px] uppercase tracking-[0.2em] text-background">
+              {newsletter.subtitle}
+            </span>
+          </div>
+        ) : null}
 
-        <div className="space-y-10">
-          {newsletter.items.map((item, idx) => (
-            <div key={item.id} className="space-y-3">
-              <div className="flex items-baseline gap-3">
-                <span className="font-mono text-xs text-muted-foreground">{String(idx + 1).padStart(2, "0")}</span>
+        <div className="p-8">
+          <FieldText field="INTRO" itemId={null} className="whitespace-pre-wrap text-justify text-[16px] leading-relaxed">
+            {newsletter.intro}
+          </FieldText>
+
+          {newsletter.introButtonText ? (
+            <div className="mt-4 text-center">
+              {newsletter.introButtonUrl ? (
+                <a
+                  href={newsletter.introButtonUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-block rounded-md bg-foreground px-5 py-3 text-xs uppercase tracking-[0.12em] text-background"
+                >
+                  {newsletter.introButtonText}
+                </a>
+              ) : (
+                <span className="inline-block rounded-md bg-foreground px-5 py-3 text-xs uppercase tracking-[0.12em] text-background">
+                  {newsletter.introButtonText}
+                </span>
+              )}
+            </div>
+          ) : null}
+
+          <hr className="my-8 border-border" />
+
+          <div className="space-y-10">
+            {newsletter.items.map((item, idx) => (
+              <div key={item.id} className="space-y-3">
+                {item.imageUrl ? (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img src={item.imageUrl} alt="" className="block aspect-[2/1] w-full rounded-md object-cover" />
+                ) : null}
                 <FieldText
                   field="ITEM_TITLE"
                   itemId={item.id}
                   as="h2"
-                  className="font-display text-xl leading-snug"
+                  className="text-[24px] font-bold leading-snug"
                 >
                   {item.title}
                 </FieldText>
+                <FieldText
+                  field="ITEM_SUMMARY"
+                  itemId={item.id}
+                  className="whitespace-pre-wrap text-justify text-[16px] leading-relaxed text-muted-foreground"
+                >
+                  {item.summary}
+                </FieldText>
+                <div className="text-center">
+                  <FieldText
+                    field="ITEM_BUTTON_TEXT"
+                    itemId={item.id}
+                    as="span"
+                    className="inline-block rounded-md bg-foreground px-5 py-3 text-xs uppercase tracking-[0.12em] text-background"
+                  >
+                    {item.buttonText}
+                  </FieldText>
+                </div>
               </div>
-              <FieldText
-                field="ITEM_SUMMARY"
-                itemId={item.id}
-                className="whitespace-pre-wrap text-[15px] leading-relaxed text-muted-foreground"
-              >
-                {item.summary}
-              </FieldText>
-              <FieldText
-                field="ITEM_BUTTON_TEXT"
-                itemId={item.id}
-                as="span"
-                className="inline-block rounded-md border border-foreground px-3 py-1 text-xs uppercase tracking-wider"
-              >
-                {item.buttonText}
-              </FieldText>
-            </div>
-          ))}
+            ))}
+          </div>
+
+          {newsletter.footerHtml?.trim() ? (
+            <FooterHtmlPreview html={newsletter.footerHtml} />
+          ) : (
+            <FeaturedBlock featured={newsletter.featured} />
+          )}
         </div>
       </article>
 
@@ -199,6 +274,67 @@ function FieldText({
     <Tag data-field={field} data-item-id={itemId ?? undefined} className={className}>
       {children}
     </Tag>
+  );
+}
+
+function FooterHtmlPreview({ html }: { html: string }) {
+  // Iframe + srcDoc so user's <style> rules stay scoped and don't leak into the preview page.
+  const srcDoc = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0">${html}</body></html>`;
+  return (
+    <div className="mt-10">
+      <iframe
+        title="Newsletter footer preview"
+        srcDoc={srcDoc}
+        sandbox="allow-same-origin"
+        className="block w-full rounded-md border bg-stone-100"
+        style={{ height: "900px" }}
+      />
+    </div>
+  );
+}
+
+function FeaturedBlock({ featured }: { featured: Newsletter["featured"] }) {
+  const hasContent =
+    featured.imageUrl || featured.title || featured.body || featured.buttonText;
+  if (!hasContent) return null;
+
+  // Featured block is NOT commentable in v1 — render outside any data-field
+  // element so it's invisible to the selection handler.
+  return (
+    <div className="mt-10 rounded-md bg-stone-100 p-6 text-center">
+      {featured.imageUrl ? (
+        /* eslint-disable-next-line @next/next/no-img-element */
+        <img
+          src={featured.imageUrl}
+          alt=""
+          className="mx-auto mb-4 aspect-[4/3] w-56 rounded-md object-cover"
+        />
+      ) : null}
+      {featured.title ? (
+        <h3 className="mb-2 text-[24px] font-bold leading-snug">{featured.title}</h3>
+      ) : null}
+      {featured.body ? (
+        <p className="mx-auto mb-4 max-w-md whitespace-pre-wrap text-[16px] leading-relaxed text-muted-foreground">
+          {featured.body}
+        </p>
+      ) : null}
+      {featured.buttonText ? (
+        featured.linkUrl ? (
+          <a
+            href={featured.linkUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-block rounded-md bg-foreground px-4 py-2 text-xs uppercase tracking-wider text-background"
+          >
+            {featured.buttonText}
+          </a>
+        ) : (
+          <span className="inline-block rounded-md bg-foreground px-4 py-2 text-xs uppercase tracking-wider text-background">
+            {featured.buttonText}
+          </span>
+        )
+      ) : null}
+    </div>
   );
 }
 

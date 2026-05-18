@@ -30,14 +30,28 @@ export default async function PublicPreviewPage({
         newsletter={{
           id: newsletter.id,
           title: newsletter.title,
+          subtitle: newsletter.subtitle,
+          heroImageUrl: newsletter.heroImageUrl,
           intro: newsletter.intro,
+          introButtonText: newsletter.introButtonText,
+          introButtonUrl: newsletter.introButtonUrl,
           items: newsletter.items.map((it) => ({
             id: it.id,
             order: it.order,
             title: it.title,
             summary: it.summary,
             buttonText: it.buttonText,
+            imageUrl: it.imageUrl,
+            linkUrl: it.linkUrl,
           })),
+          featured: {
+            imageUrl: newsletter.featuredImageUrl,
+            title: newsletter.featuredTitle,
+            body: newsletter.featuredBody,
+            buttonText: newsletter.featuredButtonText,
+            linkUrl: newsletter.featuredLinkUrl,
+          },
+          footerHtml: newsletter.footerHtml,
         }}
       />
     </div>
