@@ -129,16 +129,16 @@ export function FolderDetail({ initial }: { initial: FolderDetailData }) {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <p className="eyebrow">Story folder</p>
-          <h1 className="font-display text-3xl tracking-tight">{initial.name}</h1>
-          <p className="mt-1 text-xs text-muted-foreground">
+          <h1 className="break-words font-display text-2xl tracking-tight sm:text-3xl">{initial.name}</h1>
+          <p className="mt-1 break-words text-xs text-muted-foreground">
             {initial.owner?.name ?? initial.owner?.email ?? "—"} · {formatDate(initial.createdAt)} ·{" "}
             {initial.files.length} files · {formatBytes(totalBytes)}
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {savingMeta ? (
             <span className="flex items-center text-xs text-muted-foreground">
               <Loader2 className="mr-1 h-3 w-3 animate-spin" /> Saving
@@ -148,13 +148,19 @@ export function FolderDetail({ initial }: { initial: FolderDetailData }) {
               <Save className="mr-1 h-3 w-3" /> Unsaved
             </span>
           ) : null}
-          <Button variant="outline" onClick={downloadFolder} disabled={downloading}>
-            {downloading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
-            Download ZIP
+          <Button variant="outline" onClick={downloadFolder} disabled={downloading} title="Download ZIP">
+            {downloading ? <Loader2 className="h-4 w-4 animate-spin sm:mr-2" /> : <Download className="h-4 w-4 sm:mr-2" />}
+            <span className="hidden sm:inline">Download ZIP</span>
           </Button>
-          <Button variant="ghost" className="text-destructive" onClick={deleteFolder} disabled={deletingFolder}>
-            {deletingFolder ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Trash2 className="mr-2 h-4 w-4" />}
-            Delete folder
+          <Button
+            variant="ghost"
+            className="text-destructive"
+            onClick={deleteFolder}
+            disabled={deletingFolder}
+            title="Delete folder"
+          >
+            {deletingFolder ? <Loader2 className="h-4 w-4 animate-spin sm:mr-2" /> : <Trash2 className="h-4 w-4 sm:mr-2" />}
+            <span className="hidden sm:inline">Delete folder</span>
           </Button>
         </div>
       </div>
@@ -312,16 +318,18 @@ function FileRow({
 }) {
   const src = `/api/story-folders/${folderId}/files/${file.id}`;
   return (
-    <div className="flex items-center gap-3 px-4 py-3">
-      <Icon className="h-4 w-4 text-muted-foreground" strokeWidth={1.5} />
+    <div className="flex items-center gap-2 px-3 py-3 sm:gap-3 sm:px-4">
+      <Icon className="h-4 w-4 shrink-0 text-muted-foreground" strokeWidth={1.5} />
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium">{file.filename}</p>
         <p className="truncate text-[11px] text-muted-foreground">
           {file.relativePath} · {formatBytes(file.bytes)} · {file.mime || "—"}
         </p>
       </div>
-      {file.kind === "DOCUMENT" ? <Badge variant="outline">doc</Badge> : null}
-      <Button size="icon" variant="ghost" asChild title="Download">
+      {file.kind === "DOCUMENT" ? (
+        <Badge variant="outline" className="hidden sm:inline-flex">doc</Badge>
+      ) : null}
+      <Button size="icon" variant="ghost" asChild title="Download" className="h-8 w-8 shrink-0 sm:h-9 sm:w-9">
         <a href={`${src}?download=1`}>
           <Download className="h-4 w-4" />
         </a>
@@ -329,7 +337,7 @@ function FileRow({
       <Button
         size="icon"
         variant="ghost"
-        className="text-destructive"
+        className="h-8 w-8 shrink-0 text-destructive sm:h-9 sm:w-9"
         onClick={onDelete}
         disabled={deleting}
         title="Delete"

@@ -2,6 +2,8 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import type { ActivityAction, ActivityEntity, Role } from "@prisma/client";
+import { formatDistanceToNowStrict } from "date-fns";
+import { FileText, Link2, Mail, MessageSquare, Share2 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
@@ -47,6 +49,14 @@ const ACTION_TONE: Record<ActivityAction, string> = {
   REJECTED: "bg-rose-100 text-rose-900",
   REVOKED: "bg-stone-200 text-stone-700",
   TEST_SENT: "bg-amber-100 text-amber-900",
+};
+
+const ENTITY_ICON: Record<ActivityEntity, typeof FileText> = {
+  TRANSLATED_DOCUMENT: FileText,
+  NEWSLETTER: Mail,
+  SOCIAL_POST: Share2,
+  NEWSLETTER_COMMENT: MessageSquare,
+  PREVIEW_LINK: Link2,
 };
 
 export function LogsClient({
@@ -130,32 +140,49 @@ function LogRowItem({ row }: { row: LogRow }) {
       ? `${row.guestName} (guest)`
       : "—";
   const metadataPreview = formatMetadata(row.metadata);
+  const Icon = ENTITY_ICON[row.entity];
+  const fullDate = formatFullDate(row.createdAt);
+  const relativeTime = formatRelative(row.createdAt);
 
   return (
-    <div className="flex flex-wrap items-start gap-3 px-4 py-3">
-      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-        <Badge className={ACTION_TONE[row.action]}>
-          {ENTITY_LABELS[row.entity]} {ACTION_LABELS[row.action]}
-        </Badge>
-        <span className="truncate text-sm font-medium" title={row.entityLabel}>
+    <div className="flex items-start gap-3 px-3 py-3 sm:px-4">
+      <div className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-secondary text-muted-foreground">
+        <Icon className="h-4 w-4" strokeWidth={1.5} />
+      </div>
+      <div className="min-w-0 flex-1 space-y-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge className={ACTION_TONE[row.action]}>
+            {ACTION_LABELS[row.action]}
+          </Badge>
+          <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
+            {ENTITY_LABELS[row.entity]}
+          </span>
+        </div>
+        <p className="break-words text-sm font-medium" title={row.entityLabel}>
           {row.entityLabel}
-        </span>
+        </p>
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-muted-foreground">
+          <span title={`Actor role: ${row.actorRole ?? "guest"}`}>by {actor}</span>
+          <span aria-hidden>·</span>
+          <time dateTime={row.createdAt} title={fullDate}>
+            {relativeTime}
+          </time>
+        </p>
+        {metadataPreview ? (
+          <p className="break-words text-[11px] italic text-muted-foreground">
+            {metadataPreview}
+          </p>
+        ) : null}
       </div>
-      <div className="ml-auto flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
-        <span title={`Actor role: ${row.actorRole ?? "guest"}`}>by {actor}</span>
-        <span>·</span>
-        <time dateTime={row.createdAt} title={row.createdAt}>
-          {formatWhen(row.createdAt)}
-        </time>
-      </div>
-      {metadataPreview ? (
-        <p className="w-full text-[11px] text-muted-foreground">{metadataPreview}</p>
-      ) : null}
     </div>
   );
 }
 
-function formatWhen(iso: string): string {
+function formatRelative(iso: string): string {
+  return formatDistanceToNowStrict(new Date(iso), { addSuffix: true });
+}
+
+function formatFullDate(iso: string): string {
   const d = new Date(iso);
   return d.toLocaleString(undefined, {
     year: "numeric",

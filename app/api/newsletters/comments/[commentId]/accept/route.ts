@@ -32,6 +32,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ com
             id: true,
             title: true,
             intro: true,
+            introButtonText: true,
             items: { select: { id: true, title: true, summary: true, buttonText: true } },
           },
         },

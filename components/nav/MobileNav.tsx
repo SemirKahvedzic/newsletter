@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Menu } from "lucide-react";
 import type { Role } from "@prisma/client";
-import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Sidebar } from "@/components/nav/Sidebar";
@@ -38,6 +38,7 @@ export function MobileNav({ role, isSuperAdmin, userLabel, signOutAction }: Prop
         </Button>
       </SheetTrigger>
       <SheetContent side="left" className="flex w-72 flex-col p-0">
+        <SheetTitle className="sr-only">Navigation</SheetTitle>
         <div className="border-b p-6">
           <Link href="/" className="block">
             <p className="eyebrow">Editorial</p>

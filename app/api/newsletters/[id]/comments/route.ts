@@ -32,8 +32,8 @@ const createSchema = z
     { message: "selectedText is required for text fields", path: ["selectedText"] },
   )
   .refine(
-    // Item-scoped fields (everything except INTRO and HERO_IMAGE) need an itemId.
-    (v) => v.field === "INTRO" || v.field === "HERO_IMAGE" || !!v.itemId,
+    // Item-scoped fields (everything except INTRO* and HERO_IMAGE) need an itemId.
+    (v) => v.field === "INTRO" || v.field === "INTRO_BUTTON_TEXT" || v.field === "HERO_IMAGE" || !!v.itemId,
     { message: "itemId is required for this field", path: ["itemId"] },
   );
 

@@ -108,8 +108,8 @@ export default async function EditContentfulStoryPage({
 
       <header>
         <p className="eyebrow">Contentful</p>
-        <h1 className="font-display text-3xl tracking-tight">Edit Story</h1>
-        <p className="mt-2 text-sm text-muted-foreground">
+        <h1 className="font-display text-2xl tracking-tight sm:text-3xl">Edit Story</h1>
+        <p className="mt-2 break-all text-sm text-muted-foreground">
           Editing entry <code>{id}</code> in <code>{scope.environmentId}</code>.
         </p>
       </header>

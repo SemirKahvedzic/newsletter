@@ -9,9 +9,9 @@ import {
   Download,
   FileText,
   FileUp,
-  FolderOpen,
   Loader2,
   Mail,
+  MoreVertical,
   RefreshCw,
   Save,
   Sparkles,
@@ -26,6 +26,12 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { cn, formatDate, truncate } from "@/lib/utils";
 
 type Seo = { seoTitle: string; seoDescription: string; abstract: string };
@@ -624,7 +630,15 @@ function SavedDocsSection({
     >
       <FileText className="h-4 w-4 text-muted-foreground" strokeWidth={1.5} />
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium">{d.title}</p>
+        <button
+          type="button"
+          onClick={() => onOpen(d.id)}
+          disabled={busy}
+          className="block w-full truncate text-left text-sm font-medium hover:underline disabled:opacity-60"
+          title="Open in editor"
+        >
+          {d.title}
+        </button>
         <p className="truncate text-[11px] text-muted-foreground">
           {d.filename} · {d.translatedChars.toLocaleString()} chars · Created by {d.createdBy} · {formatDate(d.createdAt)}
           {d.lastEditedBy && d.updatedAt !== d.createdAt
@@ -651,30 +665,22 @@ function SavedDocsSection({
           </p>
         ) : null}
       </div>
-      <Button
-        variant="ghost"
-        size="sm"
-        onClick={() => onOpen(d.id)}
-        disabled={busy}
-        title="Open in editor"
-      >
-        <FolderOpen className="h-3 w-3 sm:mr-2" />
-        <span className="hidden sm:inline">Open</span>
-      </Button>
+      {/* Desktop: inline action buttons */}
       <Button
         variant="ghost"
         size="sm"
         onClick={() => onDownload(d.id, d.filename)}
         title="Download .docx"
+        className="hidden sm:inline-flex"
       >
-        <Download className="h-3 w-3 sm:mr-2" />
-        <span className="hidden sm:inline">.docx</span>
+        <Download className="mr-2 h-3 w-3" />
+        .docx
       </Button>
       {d.canDelete ? (
         <Button
           variant="ghost"
           size="icon"
-          className="text-destructive hover:text-destructive"
+          className="hidden text-destructive hover:text-destructive sm:inline-flex"
           onClick={() => onDelete(d.id, d.title)}
           disabled={deletingId === d.id}
           title="Delete"
@@ -686,6 +692,41 @@ function SavedDocsSection({
           )}
         </Button>
       ) : null}
+
+      {/* Mobile: overflow menu */}
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="sm:hidden"
+            aria-label="More actions"
+            disabled={deletingId === d.id}
+          >
+            {deletingId === d.id ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <MoreVertical className="h-4 w-4" />
+            )}
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem onSelect={() => onDownload(d.id, d.filename)}>
+            <Download className="mr-2 h-3.5 w-3.5" />
+            Download .docx
+          </DropdownMenuItem>
+          {d.canDelete ? (
+            <DropdownMenuItem
+              onSelect={() => onDelete(d.id, d.title)}
+              disabled={deletingId === d.id}
+              className="text-destructive focus:text-destructive"
+            >
+              <Trash2 className="mr-2 h-3.5 w-3.5" />
+              Delete
+            </DropdownMenuItem>
+          ) : null}
+        </DropdownMenuContent>
+      </DropdownMenu>
     </div>
   );
 

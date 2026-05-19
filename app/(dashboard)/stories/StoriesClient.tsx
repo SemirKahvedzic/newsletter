@@ -295,7 +295,7 @@ export function StoriesClient({ initialFolders }: Props) {
           {staged ? (
             <div className="mt-6 space-y-3 rounded-md border bg-champagne/10 p-4">
               <div className="flex flex-wrap items-end justify-between gap-3">
-                <div className="flex-1 min-w-[220px]">
+                <div className="min-w-0 flex-1 basis-full sm:basis-auto">
                   <Label>Folder name</Label>
                   <Input
                     value={stagedName}
@@ -311,8 +311,8 @@ export function StoriesClient({ initialFolders }: Props) {
               <div className="max-h-44 overflow-auto rounded-sm border bg-card p-2 text-xs">
                 {staged.files.slice(0, 50).map((f) => (
                   <div key={f.path} className="flex justify-between gap-3 py-0.5">
-                    <span className="truncate">{f.path}</span>
-                    <span className="text-muted-foreground">{formatBytes(f.file.size)}</span>
+                    <span className="min-w-0 flex-1 truncate">{f.path}</span>
+                    <span className="shrink-0 text-muted-foreground">{formatBytes(f.file.size)}</span>
                   </div>
                 ))}
                 {staged.files.length > 50 ? (
@@ -345,18 +345,16 @@ export function StoriesClient({ initialFolders }: Props) {
       ) : (
         <div className="grid gap-4 md:grid-cols-2">
           {initialFolders.map((folder) => (
-            <Card key={folder.id} className="transition-shadow hover:shadow-md">
+            <Card key={folder.id} className="overflow-hidden transition-shadow hover:shadow-md">
               <CardContent className="space-y-3 pt-6">
-                <div className="flex items-start justify-between gap-2">
-                  <Link href={`/stories/${folder.id}`} className="min-w-0 flex-1">
-                    <h3 className="truncate font-display text-lg leading-tight hover:underline">
-                      {folder.name}
-                    </h3>
-                    <p className="text-xs text-muted-foreground">
-                      {folder.owner?.name ?? folder.owner?.email ?? "—"} · {formatDate(folder.createdAt)}
-                    </p>
-                  </Link>
-                </div>
+                <Link href={`/stories/${folder.id}`} className="block min-w-0">
+                  <h3 className="truncate font-display text-lg leading-tight hover:underline">
+                    {folder.name}
+                  </h3>
+                  <p className="truncate text-xs text-muted-foreground">
+                    {folder.owner?.name ?? folder.owner?.email ?? "—"} · {formatDate(folder.createdAt)}
+                  </p>
+                </Link>
 
                 <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
                   <span className="inline-flex items-center gap-1">
@@ -369,9 +367,6 @@ export function StoriesClient({ initialFolders }: Props) {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 pt-2">
-                  <Button size="sm" variant="outline" asChild>
-                    <Link href={`/stories/${folder.id}`}>Open</Link>
-                  </Button>
                   <Button
                     size="sm"
                     variant="ghost"

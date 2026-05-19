@@ -193,8 +193,9 @@ export function StoryListClient({ stories, page, totalPages, total }: Props) {
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
                       <p className="truncate font-medium">{s.title}</p>
-                      <Badge variant={STATUS_VARIANT[s.status]} className="shrink-0 text-[10px]">
-                        {STATUS_LABEL[s.status]}
+                      <Badge variant={STATUS_VARIANT[s.status]} className="shrink-0 text-[10px]" title={STATUS_LABEL[s.status]}>
+                        <span className="hidden sm:inline">{STATUS_LABEL[s.status]}</span>
+                        <span className="sm:hidden">{STATUS_LABEL[s.status].charAt(0)}</span>
                       </Badge>
                     </div>
                     {s.excerpt && (

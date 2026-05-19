@@ -12,10 +12,10 @@ import {
   CopyPlus,
   Download,
   FileText,
-  FolderOpen,
   Loader2,
   Mail,
   MessageSquare,
+  MoreVertical,
   RefreshCw,
   RotateCcw,
   Save,
@@ -31,6 +31,12 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { cn, formatDate, truncate } from "@/lib/utils";
 import { LibraryImagePicker, type LibraryImage } from "@/components/social/LibraryImagePicker";
 import { Image as ImageIcon } from "lucide-react";
@@ -537,7 +543,15 @@ export function NewsletterClient({ tonePresets, docs, savedNewsletters }: Props)
                 >
                   <Mail className="h-4 w-4 text-muted-foreground" strokeWidth={1.5} />
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium">{n.title}</p>
+                    <button
+                      type="button"
+                      onClick={() => openSaved(n.id)}
+                      disabled={busyId === n.id}
+                      className="block w-full truncate text-left text-sm font-medium hover:underline disabled:opacity-60"
+                      title="Open in editor"
+                    >
+                      {n.title}
+                    </button>
                     <p className="truncate text-[11px] text-muted-foreground">
                       {n.itemCount} item{n.itemCount === 1 ? "" : "s"} · Created by {n.createdBy} · {formatDate(n.createdAt)}
                       {n.lastEditedBy && n.updatedAt !== n.createdAt
@@ -550,25 +564,17 @@ export function NewsletterClient({ tonePresets, docs, savedNewsletters }: Props)
                       </p>
                     ) : null}
                   </div>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => openSaved(n.id)}
-                    disabled={busyId === n.id}
-                    title="Open in editor"
-                  >
-                    {busyId === n.id ? (
-                      <Loader2 className="mr-2 h-3 w-3 animate-spin" />
-                    ) : (
-                      <FolderOpen className="mr-2 h-3 w-3" />
-                    )}
-                    Open
-                  </Button>
+                  {busyId === n.id ? (
+                    <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+                  ) : null}
+
+                  {/* Desktop: inline action buttons */}
                   <Button
                     variant="ghost"
                     size="sm"
                     onClick={() => router.push(`/newsletter/${n.id}`)}
                     title="Open review (comments + preview links)"
+                    className="hidden sm:inline-flex"
                   >
                     <MessageSquare className="mr-2 h-3 w-3" />
                     Review
@@ -579,6 +585,7 @@ export function NewsletterClient({ tonePresets, docs, savedNewsletters }: Props)
                     onClick={() => cloneSaved(n.id)}
                     disabled={cloningId === n.id}
                     title="Clone as a new draft (keeps template, comments and preview links are not copied)"
+                    className="hidden sm:inline-flex"
                   >
                     {cloningId === n.id ? (
                       <Loader2 className="mr-2 h-3 w-3 animate-spin" />
@@ -592,6 +599,7 @@ export function NewsletterClient({ tonePresets, docs, savedNewsletters }: Props)
                     size="sm"
                     onClick={() => downloadHtml(n.id, n.title)}
                     title="Download HTML"
+                    className="hidden sm:inline-flex"
                   >
                     <Download className="mr-2 h-3 w-3" />
                     .html
@@ -600,7 +608,7 @@ export function NewsletterClient({ tonePresets, docs, savedNewsletters }: Props)
                     <Button
                       variant="ghost"
                       size="icon"
-                      className="text-destructive hover:text-destructive"
+                      className="hidden text-destructive hover:text-destructive sm:inline-flex"
                       onClick={() => deleteSaved(n.id, n.title)}
                       disabled={deletingId === n.id}
                       title="Delete"
@@ -612,6 +620,52 @@ export function NewsletterClient({ tonePresets, docs, savedNewsletters }: Props)
                       )}
                     </Button>
                   ) : null}
+
+                  {/* Mobile: overflow menu */}
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="sm:hidden"
+                        aria-label="More actions"
+                        disabled={deletingId === n.id || cloningId === n.id}
+                      >
+                        {deletingId === n.id || cloningId === n.id ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <MoreVertical className="h-4 w-4" />
+                        )}
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem onSelect={() => router.push(`/newsletter/${n.id}`)}>
+                        <MessageSquare className="mr-2 h-3.5 w-3.5" />
+                        Review
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        onSelect={() => cloneSaved(n.id)}
+                        disabled={cloningId === n.id}
+                      >
+                        <CopyPlus className="mr-2 h-3.5 w-3.5" />
+                        Clone
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onSelect={() => downloadHtml(n.id, n.title)}>
+                        <Download className="mr-2 h-3.5 w-3.5" />
+                        Download .html
+                      </DropdownMenuItem>
+                      {n.canDelete ? (
+                        <DropdownMenuItem
+                          onSelect={() => deleteSaved(n.id, n.title)}
+                          disabled={deletingId === n.id}
+                          className="text-destructive focus:text-destructive"
+                        >
+                          <Trash2 className="mr-2 h-3.5 w-3.5" />
+                          Delete
+                        </DropdownMenuItem>
+                      ) : null}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                 </div>
               ))}
             </CardContent>
@@ -883,33 +937,35 @@ function EditorView({
             ) : null}
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={onRegenerate} disabled={generating}>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" size="sm" onClick={onRegenerate} disabled={generating} title="Regenerate">
             {generating ? (
-              <Loader2 className="mr-2 h-3 w-3 animate-spin" />
+              <Loader2 className="h-3 w-3 animate-spin sm:mr-2" />
             ) : (
-              <RefreshCw className="mr-2 h-3 w-3" />
+              <RefreshCw className="h-3 w-3 sm:mr-2" />
             )}
-            Regenerate
+            <span className="hidden sm:inline">Regenerate</span>
           </Button>
-          <Button variant="ghost" size="sm" onClick={onCopy}>
-            <Copy className="mr-2 h-3 w-3" /> Copy all
+          <Button variant="ghost" size="sm" onClick={onCopy} title="Copy all">
+            <Copy className="h-3 w-3 sm:mr-2" />
+            <span className="hidden sm:inline">Copy all</span>
           </Button>
           {!saved ? (
-            <Button onClick={onSaveNew} disabled={saving}>
-              {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
-              Save newsletter
+            <Button onClick={onSaveNew} disabled={saving} title="Save newsletter">
+              {saving ? <Loader2 className="h-4 w-4 animate-spin sm:mr-2" /> : <Save className="h-4 w-4 sm:mr-2" />}
+              <span className="hidden sm:inline">Save newsletter</span>
             </Button>
           ) : (
             <>
               {dirty ? (
-                <Button variant="outline" size="sm" onClick={onSaveChanges} disabled={saving}>
-                  {saving ? <Loader2 className="mr-2 h-3 w-3 animate-spin" /> : <Save className="mr-2 h-3 w-3" />}
-                  Save changes
+                <Button variant="outline" size="sm" onClick={onSaveChanges} disabled={saving} title="Save changes">
+                  {saving ? <Loader2 className="h-3 w-3 animate-spin sm:mr-2" /> : <Save className="h-3 w-3 sm:mr-2" />}
+                  <span className="hidden sm:inline">Save changes</span>
                 </Button>
               ) : null}
-              <Button onClick={onDownload}>
-                <Download className="mr-2 h-4 w-4" /> Download HTML
+              <Button onClick={onDownload} title="Download HTML">
+                <Download className="h-4 w-4 sm:mr-2" />
+                <span className="hidden sm:inline">Download HTML</span>
               </Button>
             </>
           )}

@@ -10,7 +10,6 @@ import {
   Download,
   FileText,
   Facebook,
-  FolderOpen,
   Hash,
   ImagePlus,
   Images,
@@ -519,7 +518,15 @@ export function SocialClient({ tonePresets, docs, savedPosts }: Props) {
                 >
                   <Share2 className="h-4 w-4 text-muted-foreground" strokeWidth={1.5} />
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium">{p.sourceTitle}</p>
+                    <button
+                      type="button"
+                      onClick={() => openSaved(p.id)}
+                      disabled={busyId === p.id}
+                      className="block w-full truncate text-left text-sm font-medium hover:underline disabled:opacity-60"
+                      title="Open in editor"
+                    >
+                      {p.sourceTitle}
+                    </button>
                     <p className="mt-0.5 flex items-center gap-2 text-[11px] text-muted-foreground">
                       <PlatformChip label="in" on={p.hasLinkedin} />
                       <PlatformChip label="ig" on={p.hasInstagram} />
@@ -532,20 +539,9 @@ export function SocialClient({ tonePresets, docs, savedPosts }: Props) {
                         : ""}
                     </p>
                   </div>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => openSaved(p.id)}
-                    disabled={busyId === p.id}
-                    title="Open in editor"
-                  >
-                    {busyId === p.id ? (
-                      <Loader2 className="mr-2 h-3 w-3 animate-spin" />
-                    ) : (
-                      <FolderOpen className="mr-2 h-3 w-3" />
-                    )}
-                    Open
-                  </Button>
+                  {busyId === p.id ? (
+                    <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+                  ) : null}
                   {p.canDelete ? (
                     <Button
                       variant="ghost"
@@ -854,12 +850,16 @@ function EditorView({
         </Card>
       ) : (
         <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as Platform)}>
-          <TabsList>
+          <TabsList
+            className="grid h-auto w-full"
+            style={{ gridTemplateColumns: `repeat(${available.length}, minmax(0, 1fr))` }}
+          >
             {available.map((p) => {
               const Icon = PLATFORM_META[p].Icon;
               return (
-                <TabsTrigger key={p} value={p}>
-                  <Icon className="mr-2 h-3.5 w-3.5" /> {PLATFORM_META[p].label}
+                <TabsTrigger key={p} value={p} className="py-2">
+                  <Icon className="h-3.5 w-3.5 sm:mr-2" />
+                  <span className="hidden sm:inline">{PLATFORM_META[p].label}</span>
                 </TabsTrigger>
               );
             })}
@@ -950,12 +950,12 @@ function EditorView({
                                   <button
                                     type="button"
                                     onClick={() => onRemoveImage(p, img.key)}
-                                    className="absolute right-1 top-1 grid h-5 w-5 place-items-center rounded-full bg-background/85 opacity-0 transition-opacity hover:bg-destructive hover:text-destructive-foreground group-hover:opacity-100"
+                                    className="absolute right-1 top-1 grid h-5 w-5 place-items-center rounded-full bg-background/85 transition-opacity hover:bg-destructive hover:text-destructive-foreground [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100"
                                     title="Remove"
                                   >
                                     <X className="h-3 w-3" />
                                   </button>
-                                  <div className="absolute inset-x-0 bottom-0 flex justify-between bg-gradient-to-t from-black/50 to-transparent px-1 py-1 opacity-0 transition-opacity group-hover:opacity-100">
+                                  <div className="absolute inset-x-0 bottom-0 flex justify-between bg-gradient-to-t from-black/50 to-transparent px-1 py-1 transition-opacity [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100">
                                     <button
                                       type="button"
                                       onClick={() => onMoveImage(p, img.key, -1)}
@@ -983,8 +983,9 @@ function EditorView({
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2 pt-1">
-                        <Button variant="outline" size="sm" onClick={() => onCopy(p)}>
-                          <Copy className="mr-2 h-3 w-3" /> Copy with tags
+                        <Button variant="outline" size="sm" onClick={() => onCopy(p)} title="Copy with tags">
+                          <Copy className="h-3 w-3 sm:mr-2" />
+                          <span className="hidden sm:inline">Copy with tags</span>
                         </Button>
                         <Button
                           variant="outline"
@@ -993,15 +994,18 @@ function EditorView({
                           disabled={!saved}
                           title={saved ? "Download .txt" : "Save the post first"}
                         >
-                          <Download className="mr-2 h-3 w-3" /> .txt
+                          <Download className="h-3 w-3 sm:mr-2" />
+                          <span className="hidden sm:inline">.txt</span>
                         </Button>
                         <Button
                           variant="ghost"
                           size="sm"
                           className="text-destructive hover:text-destructive"
                           onClick={() => onPlatformChange(p, null)}
+                          title="Remove platform"
                         >
-                          <Trash2 className="mr-2 h-3 w-3" /> Remove
+                          <Trash2 className="h-3 w-3 sm:mr-2" />
+                          <span className="hidden sm:inline">Remove</span>
                         </Button>
                       </div>
                     </CardContent>

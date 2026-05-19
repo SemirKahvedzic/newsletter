@@ -1,0 +1,2 @@
+-- AlterEnum
+ALTER TYPE "CommentField" ADD VALUE 'INTRO_BUTTON_TEXT';

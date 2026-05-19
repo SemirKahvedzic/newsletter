@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Role } from "@prisma/client";
-import { Loader2, Plus, Shield, Trash2, UserPlus } from "lucide-react";
+import { CalendarDays, FolderOpen, Loader2, Mail, Plus, Shield, Trash2, UserPlus } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -37,6 +37,20 @@ type UserRow = {
 };
 
 const ONLINE_WINDOW_MS = 5 * 60 * 1000;
+
+function UserAvatar({ name }: { name: string }) {
+  const initials = name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((s) => s[0]?.toUpperCase() ?? "")
+    .join("") || name.slice(0, 1).toUpperCase();
+  return (
+    <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-gradient-to-br from-champagne to-amber-700 text-xs font-semibold uppercase text-background">
+      {initials}
+    </div>
+  );
+}
 
 function LastSeenCell({ lastSeenAt, isSelf }: { lastSeenAt: Date | null; isSelf: boolean }) {
   if (isSelf) {
@@ -129,77 +143,78 @@ export function UsersClient({ initialUsers, currentUserId }: Props) {
         {initialUsers.map((u) => {
           const isSelf = u.id === currentUserId;
           const isBusy = busyId === u.id;
+          const displayName = u.name ?? u.email.split("@")[0];
           return (
-            <Card key={u.id} className="p-4">
-              <div className="flex items-start justify-between gap-3">
+            <Card key={u.id} className="overflow-hidden p-4">
+              <div className="flex items-start gap-3">
+                <UserAvatar name={displayName} />
                 <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <p className="font-medium">{u.name ?? u.email.split("@")[0]}</p>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <p className="truncate font-medium">{displayName}</p>
+                    {isSelf ? <Badge variant="outline" className="shrink-0">You</Badge> : null}
                     {u.protected ? (
-                      <Badge variant="accent" title="Cannot be removed">
+                      <Badge variant="accent" className="shrink-0" title="Cannot be removed">
                         <Shield className="mr-1 h-3 w-3" /> Protected
                       </Badge>
                     ) : null}
-                    {isSelf ? <Badge variant="outline">You</Badge> : null}
                   </div>
-                  <p className="break-all text-xs text-muted-foreground">{u.email}</p>
+                  <p className="mt-0.5 break-all text-xs text-muted-foreground">{u.email}</p>
                 </div>
                 <Button
                   variant="ghost"
                   size="icon"
+                  className="-mr-1 shrink-0"
                   disabled={u.protected || isSelf || isBusy}
                   onClick={() => deleteUser(u)}
                   title={u.protected ? "Protected" : isSelf ? "You can't delete yourself" : "Remove"}
                 >
-                  {isBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+                  {isBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4 text-muted-foreground" />}
                 </Button>
               </div>
-              <div className="mt-3 grid grid-cols-2 gap-3 text-xs">
-                <div>
-                  <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Role</p>
-                  <div className="mt-1">
-                    {u.protected ? (
-                      <Badge variant="default">{u.role.toLowerCase()}</Badge>
-                    ) : (
-                      <Select
-                        value={u.role}
-                        onValueChange={(v) => changeRole(u, v as Role)}
-                        disabled={isBusy || isSelf}
-                      >
-                        <SelectTrigger className="h-8 w-full text-xs">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value={Role.MANAGER}>Manager</SelectItem>
-                          <SelectItem value={Role.ADMIN}>Admin</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    )}
-                  </div>
+
+              <div className="mt-4 border-t pt-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Role</span>
+                  {u.protected ? (
+                    <Badge variant="default">{u.role.toLowerCase()}</Badge>
+                  ) : (
+                    <Select
+                      value={u.role}
+                      onValueChange={(v) => changeRole(u, v as Role)}
+                      disabled={isBusy || isSelf}
+                    >
+                      <SelectTrigger className="h-8 w-36 text-xs">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value={Role.MANAGER}>Manager</SelectItem>
+                        <SelectItem value={Role.ADMIN}>Admin</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  )}
                 </div>
-                <div>
-                  <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Last seen</p>
-                  <div className="mt-1">
-                    <LastSeenCell lastSeenAt={u.lastSeenAt} isSelf={isSelf} />
-                  </div>
-                </div>
-                <div>
-                  <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Joined</p>
-                  <p className="mt-1 text-muted-foreground">{formatDate(u.createdAt)}</p>
-                </div>
-                <div>
-                  <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Activity</p>
-                  <p className="mt-1 text-muted-foreground">
-                    {u._count.storyFolders} folder{u._count.storyFolders === 1 ? "" : "s"}
-                  </p>
-                </div>
-                {u.invitedBy ? (
-                  <div className="col-span-2">
-                    <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Invited by</p>
-                    <p className="mt-1 break-all text-muted-foreground">{u.invitedBy.email}</p>
-                  </div>
-                ) : null}
               </div>
+
+              <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-muted-foreground">
+                <span className="inline-flex items-center gap-1.5">
+                  <LastSeenCell lastSeenAt={u.lastSeenAt} isSelf={isSelf} />
+                </span>
+                <span className="inline-flex items-center gap-1.5" title="Joined">
+                  <CalendarDays className="h-3 w-3" strokeWidth={1.5} />
+                  {formatDate(u.createdAt)}
+                </span>
+                <span className="inline-flex items-center gap-1.5" title="Story folders">
+                  <FolderOpen className="h-3 w-3" strokeWidth={1.5} />
+                  {u._count.storyFolders}
+                </span>
+              </div>
+
+              {u.invitedBy ? (
+                <p className="mt-2 inline-flex items-center gap-1.5 break-all text-[11px] text-muted-foreground">
+                  <Mail className="h-3 w-3 shrink-0" strokeWidth={1.5} />
+                  Invited by {u.invitedBy.email}
+                </p>
+              ) : null}
             </Card>
           );
         })}

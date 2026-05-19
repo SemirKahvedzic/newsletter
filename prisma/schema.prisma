@@ -71,6 +71,7 @@ enum StoryFileKind {
 
 enum CommentField {
   INTRO
+  INTRO_BUTTON_TEXT
   ITEM_TITLE
   ITEM_SUMMARY
   ITEM_BUTTON_TEXT

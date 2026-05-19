@@ -41,6 +41,7 @@ type Newsletter = {
 
 type CommentField =
   | "INTRO"
+  | "INTRO_BUTTON_TEXT"
   | "ITEM_TITLE"
   | "ITEM_SUMMARY"
   | "ITEM_BUTTON_TEXT"
@@ -170,6 +171,23 @@ export function NewsletterDetailClient({ newsletter }: { newsletter: Newsletter 
     }
   }
 
+  async function remove(commentId: string) {
+    if (!window.confirm("Delete this comment? This cannot be undone.")) return;
+    setBusy(commentId);
+    try {
+      const res = await fetch(`/api/newsletters/comments/${commentId}`, { method: "DELETE" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toast.error(data.error ?? "Could not delete comment");
+      } else {
+        toast.success("Comment deleted");
+      }
+    } finally {
+      setBusy(null);
+      fetchComments();
+    }
+  }
+
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
       <NewsletterPreview newsletter={newsletter} commentCounts={commentCountByField} />
@@ -212,6 +230,7 @@ export function NewsletterDetailClient({ newsletter }: { newsletter: Newsletter 
                         busy={busy === c.id}
                         onAccept={(note) => accept(c.id, note)}
                         onReject={(note) => reject(c.id, note)}
+                        onDelete={() => remove(c.id)}
                       />
                     ))}
                   </Section>
@@ -219,7 +238,14 @@ export function NewsletterDetailClient({ newsletter }: { newsletter: Newsletter 
                 {resolved.length > 0 && (
                   <Section title="Resolved">
                     {resolved.map((c) => (
-                      <CommentCard key={c.id} comment={c} newsletter={newsletter} readonly />
+                      <CommentCard
+                        key={c.id}
+                        comment={c}
+                        newsletter={newsletter}
+                        readonly
+                        busy={busy === c.id}
+                        onDelete={() => remove(c.id)}
+                      />
                     ))}
                   </Section>
                 )}
@@ -470,6 +496,7 @@ function CommentCard({
   readonly,
   onAccept,
   onReject,
+  onDelete,
 }: {
   comment: Comment;
   newsletter: Newsletter;
@@ -477,6 +504,7 @@ function CommentCard({
   readonly?: boolean;
   onAccept?: (note: string) => void;
   onReject?: (note: string) => void;
+  onDelete?: () => void;
 }) {
   const [note, setNote] = useState("");
   const author = comment.author?.name ?? comment.author?.email ?? comment.guestName ?? "Guest";
@@ -487,9 +515,24 @@ function CommentCard({
   return (
     <Card>
       <CardContent className="space-y-3 p-4">
-        <div className="flex items-center justify-between text-xs">
-          <span className="font-medium">{author}</span>
-          <StatusPill status={comment.status} />
+        <div className="flex items-center justify-between gap-2 text-xs">
+          <span className="truncate font-medium">{author}</span>
+          <div className="flex shrink-0 items-center gap-1">
+            <StatusPill status={comment.status} />
+            {onDelete ? (
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                onClick={onDelete}
+                disabled={busy}
+                title="Delete comment"
+                aria-label="Delete comment"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </Button>
+            ) : null}
+          </div>
         </div>
         <p className="text-[11px] uppercase tracking-wider text-muted-foreground">{fieldLabel}</p>
 
@@ -591,6 +634,8 @@ function fieldDescription(field: CommentField, itemNumber: number | null): strin
   switch (field) {
     case "INTRO":
       return "Intro";
+    case "INTRO_BUTTON_TEXT":
+      return "Intro · Button";
     case "ITEM_TITLE":
       return `Item ${itemNumber ?? "?"} · Title`;
     case "ITEM_SUMMARY":

@@ -7,10 +7,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
 import { BRAND_LOGO_SVG } from "@/lib/services/newsletter-brand-logo";
 
 type CommentField =
   | "INTRO"
+  | "INTRO_BUTTON_TEXT"
   | "ITEM_TITLE"
   | "ITEM_SUMMARY"
   | "ITEM_BUTTON_TEXT"
@@ -68,10 +70,23 @@ export function PreviewClient({
   const [anchor, setAnchor] = useState<Anchor | null>(null);
   const [popupPosition, setPopupPosition] = useState<{ top: number; left: number } | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [isTouch, setIsTouch] = useState(false);
 
   const articleRef = useRef<HTMLDivElement>(null);
 
+  // Detect touch / no-hover devices. On these, the native text-selection
+  // toolbar covers our floating "Comment" popup, so we switch to a tap-based
+  // flow: tap any section to comment on it as a whole.
+  useEffect(() => {
+    const mq = window.matchMedia("(hover: none)");
+    setIsTouch(mq.matches);
+    const handler = (e: MediaQueryListEvent) => setIsTouch(e.matches);
+    mq.addEventListener("change", handler);
+    return () => mq.removeEventListener("change", handler);
+  }, []);
+
   const handleSelectionEnd = useCallback(() => {
+    if (isTouch) return; // Touch uses tap-based flow below
     const selection = window.getSelection();
     if (!selection || selection.isCollapsed) {
       setPopupPosition(null);
@@ -111,16 +126,15 @@ export function PreviewClient({
 
     setAnchor({ field, itemId, selectedText: text, contextBefore, contextAfter });
     setPopupPosition({ top, left: clampedLeft });
-  }, []);
+  }, [isTouch]);
 
   useEffect(() => {
+    if (isTouch) return;
     document.addEventListener("mouseup", handleSelectionEnd);
-    document.addEventListener("touchend", handleSelectionEnd);
     return () => {
       document.removeEventListener("mouseup", handleSelectionEnd);
-      document.removeEventListener("touchend", handleSelectionEnd);
     };
-  }, [handleSelectionEnd]);
+  }, [handleSelectionEnd, isTouch]);
 
   function openDialog() {
     if (!anchor) return;
@@ -133,6 +147,45 @@ export function PreviewClient({
   function openImageComment(field: "HERO_IMAGE" | "ITEM_IMAGE", itemId: string | null) {
     setAnchor({ field, itemId, selectedText: "", contextBefore: "", contextAfter: "" });
     setPopupPosition(null);
+    setDialogOpen(true);
+  }
+
+  function openButtonComment(
+    field: "INTRO_BUTTON_TEXT" | "ITEM_BUTTON_TEXT",
+    itemId: string | null,
+    buttonText: string,
+  ) {
+    setAnchor({
+      field,
+      itemId,
+      selectedText: buttonText,
+      contextBefore: "",
+      contextAfter: "",
+    });
+    setPopupPosition(null);
+    setDialogOpen(true);
+  }
+
+  // Tap handler for touch devices: any tap inside a data-field element opens
+  // the comment dialog with the whole section as context.
+  function handleFieldTap(e: React.MouseEvent<HTMLElement>) {
+    if (!isTouch) return;
+    const target = e.target as HTMLElement;
+    // Don't hijack taps on links — they should navigate.
+    if (target.closest("a")) return;
+    const fieldEl = findFieldElement(target);
+    if (!fieldEl) return;
+    const field = fieldEl.dataset.field as CommentField | undefined;
+    if (!field) return;
+    const itemId = fieldEl.dataset.itemId || null;
+    const fullText = (fieldEl.textContent ?? "").trim();
+    setAnchor({
+      field,
+      itemId,
+      selectedText: fullText,
+      contextBefore: "",
+      contextAfter: "",
+    });
     setDialogOpen(true);
   }
 
@@ -151,11 +204,27 @@ export function PreviewClient({
       </header>
 
       <p className="mb-6 text-xs text-muted-foreground">
-        Select any text and click <strong>Comment</strong> to leave feedback, or use the
-        {" "}<strong>Comment on image</strong> button that appears on hover for image feedback. Your suggestion will be sent to the editor for review.
+        {isTouch ? (
+          <>
+            <strong>Tap any section</strong> (intro, title, summary, button) to leave a comment, or use the{" "}
+            <strong>Comment on image</strong> button for image feedback. Your suggestion will be sent to the editor for review.
+          </>
+        ) : (
+          <>
+            Select any text and click <strong>Comment</strong> to leave feedback, or use the{" "}
+            <strong>Comment on image</strong> button that appears on hover for image feedback. Your suggestion will be sent to the editor for review.
+          </>
+        )}
       </p>
 
-      <article ref={articleRef} className="overflow-hidden rounded-lg border bg-card font-['Arial'] shadow-sm">
+      <article
+        ref={articleRef}
+        onClick={handleFieldTap}
+        className={cn(
+          "overflow-hidden rounded-lg border bg-card font-['Arial'] shadow-sm",
+          isTouch && "[&_[data-field]]:cursor-pointer [&_[data-field]]:rounded-sm [&_[data-field]]:transition-colors [&_[data-field]:active]:bg-champagne/15"
+        )}
+      >
         <div
           className="border-b px-8 py-5 text-center"
           // eslint-disable-next-line react/no-danger
@@ -182,7 +251,7 @@ export function PreviewClient({
           </FieldText>
 
           {newsletter.introButtonText ? (
-            <div className="mt-4 text-center">
+            <div className="group relative mt-4 text-center">
               {newsletter.introButtonUrl ? (
                 <a
                   href={newsletter.introButtonUrl}
@@ -197,6 +266,10 @@ export function PreviewClient({
                   {newsletter.introButtonText}
                 </span>
               )}
+              <ButtonCommentTrigger
+                className="absolute right-0 top-1/2 -translate-y-1/2"
+                onClick={() => openButtonComment("INTRO_BUTTON_TEXT", null, newsletter.introButtonText!)}
+              />
             </div>
           ) : null}
 
@@ -227,7 +300,7 @@ export function PreviewClient({
                 >
                   {item.summary}
                 </FieldText>
-                <div className="text-center">
+                <div className="group relative text-center">
                   {item.linkUrl ? (
                     <a
                       href={item.linkUrl}
@@ -249,6 +322,10 @@ export function PreviewClient({
                       {item.buttonText}
                     </FieldText>
                   )}
+                  <ButtonCommentTrigger
+                    className="absolute right-0 top-1/2 -translate-y-1/2"
+                    onClick={() => openButtonComment("ITEM_BUTTON_TEXT", item.id, item.buttonText)}
+                  />
                 </div>
               </div>
             ))}
@@ -308,6 +385,23 @@ function FieldText({
     <Tag data-field={field} data-item-id={itemId ?? undefined} className={className}>
       {children}
     </Tag>
+  );
+}
+
+function ButtonCommentTrigger({ onClick, className }: { onClick: () => void; className?: string }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title="Comment on button text or link"
+      aria-label="Comment on button"
+      className={cn(
+        "z-10 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border bg-card text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus:opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100",
+        className,
+      )}
+    >
+      <MessageSquarePlus className="h-3.5 w-3.5" />
+    </button>
   );
 }
 

@@ -45,7 +45,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
           </div>
         </aside>
 
-        <div className="flex min-h-screen flex-col">
+        <div className="flex min-h-screen min-w-0 flex-col">
           <header className="flex h-14 items-center justify-between border-b bg-card px-4 md:px-6">
             <div className="flex items-center gap-2 md:hidden">
               <MobileNav
@@ -60,7 +60,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
               <ThemeToggle />
             </div>
           </header>
-          <main className="flex-1 p-4 sm:p-6 md:p-8 lg:p-10">{children}</main>
+          <main className="min-w-0 flex-1 overflow-x-clip p-4 sm:p-6 md:p-8 lg:p-10">{children}</main>
         </div>
       </div>
     </div>

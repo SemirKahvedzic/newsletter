@@ -2,6 +2,7 @@ import type { CommentField, NewsletterComment, Prisma } from "@prisma/client";
 
 export type NewsletterForField = {
   intro: string;
+  introButtonText: string | null;
   items: Array<{ id: string; title: string; summary: string; buttonText: string }>;
 };
 
@@ -15,6 +16,7 @@ export function readField(
   comment: Pick<NewsletterComment, "field" | "itemId">,
 ): string | null {
   if (comment.field === "INTRO") return newsletter.intro;
+  if (comment.field === "INTRO_BUTTON_TEXT") return newsletter.introButtonText;
   if (comment.field === "HERO_IMAGE" || comment.field === "ITEM_IMAGE") return null;
   if (!comment.itemId) return null;
   const item = newsletter.items.find((it) => it.id === comment.itemId);
@@ -44,6 +46,9 @@ export function fieldUpdate(
   if (field === "INTRO") {
     return { kind: "newsletter", data: { intro: newText } };
   }
+  if (field === "INTRO_BUTTON_TEXT") {
+    return { kind: "newsletter", data: { introButtonText: newText } };
+  }
   if (field === "ITEM_TITLE") return { kind: "item", data: { title: newText } };
   if (field === "ITEM_SUMMARY") return { kind: "item", data: { summary: newText } };
   if (field === "ITEM_BUTTON_TEXT") return { kind: "item", data: { buttonText: newText } };
@@ -51,7 +56,7 @@ export function fieldUpdate(
 }
 
 export function isItemField(field: CommentField): boolean {
-  return field !== "INTRO" && field !== "HERO_IMAGE";
+  return field !== "INTRO" && field !== "INTRO_BUTTON_TEXT" && field !== "HERO_IMAGE";
 }
 
 export function isImageField(field: CommentField): boolean {

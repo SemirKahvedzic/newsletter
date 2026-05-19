@@ -247,10 +247,10 @@ export function StoryForm({ categories, mode, initial, entryId }: Props) {
     >
       <div className="space-y-6">
       <Card>
-        <CardHeader>
+        <CardHeader className="p-4 sm:p-6">
           <CardTitle className="text-base">Story</CardTitle>
         </CardHeader>
-        <CardContent className="space-y-4">
+        <CardContent className="space-y-4 p-4 pt-0 sm:p-6 sm:pt-0">
           <div className="grid gap-2">
             <Label htmlFor="title">Title *</Label>
             <Input
@@ -323,12 +323,13 @@ export function StoryForm({ categories, mode, initial, entryId }: Props) {
           </div>
 
           <div className="grid gap-2">
-            <div className="flex items-end justify-between gap-2">
+            <div className="flex flex-wrap items-end justify-between gap-2">
               <Label htmlFor="content">
                 Content * <span className="font-normal text-muted-foreground">(Markdown)</span>
               </Label>
-              <Button type="button" variant="outline" size="sm" onClick={() => setPickerOpen(true)}>
-                <ImagePlus className="mr-1 h-3 w-3" /> Insert image
+              <Button type="button" variant="outline" size="sm" onClick={() => setPickerOpen(true)} title="Insert image">
+                <ImagePlus className="h-3 w-3 sm:mr-1" />
+                <span className="hidden sm:inline">Insert image</span>
               </Button>
             </div>
             <Textarea
@@ -388,10 +389,10 @@ export function StoryForm({ categories, mode, initial, entryId }: Props) {
       </Card>
 
       <Card>
-        <CardHeader>
+        <CardHeader className="p-4 sm:p-6">
           <CardTitle className="text-base">Hero image {heroImageRequired ? "*" : ""}</CardTitle>
         </CardHeader>
-        <CardContent className="space-y-3">
+        <CardContent className="space-y-3 p-4 pt-0 sm:p-6 sm:pt-0">
           <input
             ref={imageInputRef}
             type="file"
@@ -450,10 +451,10 @@ export function StoryForm({ categories, mode, initial, entryId }: Props) {
       </Card>
 
       <Card>
-        <CardHeader>
+        <CardHeader className="p-4 sm:p-6">
           <CardTitle className="text-base">SEO</CardTitle>
         </CardHeader>
-        <CardContent className="space-y-4">
+        <CardContent className="space-y-4 p-4 pt-0 sm:p-6 sm:pt-0">
           <div className="grid gap-2">
             <Label htmlFor="seoTitle">SEO title *</Label>
             <Input id="seoTitle" value={seoTitle} onChange={(e) => setSeoTitle(e.target.value)} required />
@@ -480,16 +481,16 @@ export function StoryForm({ categories, mode, initial, entryId }: Props) {
         </CardContent>
       </Card>
 
-      <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" variant="outline" disabled={busy}>
+      <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+        <Button type="submit" variant="outline" disabled={busy} className="flex-1 sm:flex-initial">
           {submitting === "draft" ? <Loader2 className="mr-2 h-3 w-3 animate-spin" /> : null}
-          {isEdit ? "Save changes (Draft)" : "Save as Draft"}
+          {isEdit ? "Save (Draft)" : "Save Draft"}
         </Button>
-        <Button type="button" onClick={() => submit(true)} disabled={busy}>
+        <Button type="button" onClick={() => submit(true)} disabled={busy} className="flex-1 sm:flex-initial">
           {submitting === "publish" ? <Loader2 className="mr-2 h-3 w-3 animate-spin" /> : null}
-          {isEdit ? "Save & Publish" : "Save & Publish"}
+          Save &amp; Publish
         </Button>
-        <p className="text-xs text-muted-foreground">
+        <p className="basis-full text-xs text-muted-foreground sm:basis-auto">
           Draft = only visible in Contentful. Publish = live via Delivery API.
         </p>
       </div>
@@ -499,13 +500,13 @@ export function StoryForm({ categories, mode, initial, entryId }: Props) {
 
       <aside className="lg:sticky lg:top-4 lg:h-fit lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto">
         <Card>
-          <CardHeader className="flex flex-row items-center justify-between gap-2 py-3">
+          <CardHeader className="flex flex-row items-center justify-between gap-2 px-4 py-3 sm:px-6">
             <CardTitle className="text-xs uppercase tracking-wide text-muted-foreground">
               Live preview
             </CardTitle>
             {isPublic && <span className="text-[10px] text-muted-foreground">Public</span>}
           </CardHeader>
-          <CardContent className="space-y-4">
+          <CardContent className="space-y-4 p-4 pt-0 sm:p-6 sm:pt-0">
             <div className="flex flex-wrap items-center gap-2">
               {categoryName && (
                 <span className="rounded-sm bg-secondary px-2 py-0.5 text-[10px] uppercase tracking-wide">
@@ -519,7 +520,7 @@ export function StoryForm({ categories, mode, initial, entryId }: Props) {
               )}
             </div>
 
-            <h1 className="font-display text-2xl leading-tight tracking-tight">
+            <h1 className="break-words font-display text-2xl leading-tight tracking-tight">
               {title || <span className="text-muted-foreground">Untitled story</span>}
             </h1>
 

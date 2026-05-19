@@ -13,7 +13,17 @@ export function StoryContentPreview({ content }: { content: string }) {
     <div className="space-y-3 text-sm leading-relaxed">
       <Markdown
         components={{
-          p: ({ children }) => <p className="mb-3 last:mb-0">{children}</p>,
+          p: ({ children, node }) => {
+            // Markdown wraps stand-alone images in a paragraph, but our custom
+            // `img` renderer emits a <figure> (block-level). <figure> in <p> is
+            // invalid HTML and triggers a hydration error, so unwrap when the
+            // paragraph contains an image.
+            const containsImage = node?.children?.some(
+              (c) => c.type === "element" && c.tagName === "img"
+            );
+            if (containsImage) return <>{children}</>;
+            return <p className="mb-3 last:mb-0">{children}</p>;
+          },
           strong: ({ children }) => <strong className="font-semibold">{children}</strong>,
           em: ({ children }) => <em className="italic">{children}</em>,
           h1: ({ children }) => (
@@ -52,13 +62,12 @@ export function StoryContentPreview({ content }: { content: string }) {
             const raw = typeof src === "string" ? src : "";
             if (!raw) return null;
             return (
-              <figure className="my-3" style={{ width: "413.78px", maxWidth: "100%" }}>
+              <figure className="my-3 w-full" style={{ maxWidth: "413.78px" }}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={normalizeAssetUrl(raw)}
                   alt={alt ?? ""}
-                  className="rounded-sm object-cover"
-                  style={{ width: "413.78px", maxWidth: "100%", height: "auto" }}
+                  className="block h-auto w-full rounded-sm object-cover"
                 />
               </figure>
             );

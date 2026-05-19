@@ -105,17 +105,20 @@ export default async function ContentfulEntryPage({ params }: { params: Promise<
 
       <header className="space-y-3">
         <div className="flex items-center gap-2">
-          <Badge variant="outline">{STATUS_LABEL[status]}</Badge>
+          <Badge variant="outline" title={STATUS_LABEL[status]}>
+            <span className="hidden sm:inline">{STATUS_LABEL[status]}</span>
+            <span className="sm:hidden">{STATUS_LABEL[status].charAt(0)}</span>
+          </Badge>
           {categoryName && <Badge variant="secondary">{categoryName}</Badge>}
           {isPublic && <Badge variant="secondary">Public</Badge>}
           {insideRoarington && <Badge variant="secondary">Inside Roarington</Badge>}
         </div>
-        <h1 className="font-display text-3xl tracking-tight">{title}</h1>
+        <h1 className="break-words font-display text-2xl tracking-tight sm:text-3xl">{title}</h1>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
           {date && <span>{formatDate(date)}</span>}
           {readingDuration && <span>{readingDuration} min read</span>}
           {numberOfImages != null && <span>{String(numberOfImages)} images</span>}
-          {slug && <span className="font-mono">/{slug}</span>}
+          {slug && <span className="break-all font-mono">/{slug}</span>}
         </div>
         <div className="flex flex-wrap gap-2">
           <Button size="sm" asChild>
@@ -124,9 +127,11 @@ export default async function ContentfulEntryPage({ params }: { params: Promise<
             </Link>
           </Button>
           <StoryStateActions entryId={entry.sys.id} status={status} />
-          <Button variant="outline" size="sm" asChild>
+          <Button variant="outline" size="sm" asChild title="Open in Contentful">
             <a href={contentfulUrl} target="_blank" rel="noreferrer">
-              Open in Contentful <ExternalLink className="ml-1 h-3 w-3" />
+              <span className="hidden sm:inline">Open in Contentful</span>
+              <span className="sm:hidden">Contentful</span>
+              <ExternalLink className="ml-1 h-3 w-3" />
             </a>
           </Button>
         </div>
