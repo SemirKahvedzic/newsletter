@@ -56,7 +56,6 @@ type Anchor = {
 
 const CONTEXT_LEN = 30;
 const STORAGE_NAME_KEY = "preview:guestName";
-const STORAGE_EMAIL_KEY = "preview:guestEmail";
 
 export function PreviewClient({
   token,
@@ -371,6 +370,7 @@ export function PreviewClient({
         <CommentDialog
           newsletterId={newsletter.id}
           token={token}
+          label={label}
           anchor={anchor}
           onClose={() => {
             setDialogOpen(false);
@@ -580,25 +580,26 @@ function computeOffsetInside(fieldEl: HTMLElement, node: Node, offsetInNode: num
 function CommentDialog({
   newsletterId,
   token,
+  label,
   anchor,
   onClose,
 }: {
   newsletterId: string;
   token: string;
+  label: string | null;
   anchor: Anchor;
   onClose: () => void;
 }) {
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
+  const [name, setName] = useState(label ?? "");
   const [body, setBody] = useState("");
   const [suggestion, setSuggestion] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
+    if (label) return;
     setName(localStorage.getItem(STORAGE_NAME_KEY) ?? "");
-    setEmail(localStorage.getItem(STORAGE_EMAIL_KEY) ?? "");
-  }, []);
+  }, [label]);
 
   const isImage = anchor.field === "HERO_IMAGE" || anchor.field === "ITEM_IMAGE";
 
@@ -626,7 +627,6 @@ function CommentDialog({
           body: body.trim(),
           suggestedText: isImage ? null : (suggestion.trim() || null),
           guestName: name.trim(),
-          guestEmail: email.trim() || undefined,
           previewToken: token,
         }),
       });
@@ -636,7 +636,6 @@ function CommentDialog({
         return;
       }
       localStorage.setItem(STORAGE_NAME_KEY, name.trim());
-      if (email.trim()) localStorage.setItem(STORAGE_EMAIL_KEY, email.trim());
       toast.success("Comment sent to the editor for review.");
       onClose();
     } finally {
@@ -671,15 +670,9 @@ function CommentDialog({
         </div>
 
         <form onSubmit={submit} className="space-y-3">
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            <div>
-              <Label htmlFor="name" className="text-xs">Your name *</Label>
-              <Input id="name" value={name} onChange={(e) => setName(e.target.value)} required maxLength={120} className="mt-1" />
-            </div>
-            <div>
-              <Label htmlFor="email" className="text-xs">Email (optional)</Label>
-              <Input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={200} className="mt-1" />
-            </div>
+          <div>
+            <Label htmlFor="name" className="text-xs">Your name *</Label>
+            <Input id="name" value={name} onChange={(e) => setName(e.target.value)} required maxLength={120} className="mt-1" />
           </div>
 
           <div>
