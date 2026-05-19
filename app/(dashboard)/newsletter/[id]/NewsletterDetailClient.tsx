@@ -308,12 +308,12 @@ function NewsletterPreview({
                 href={newsletter.introButtonUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-block rounded-md bg-foreground px-5 py-3 text-xs uppercase tracking-[0.12em] text-background"
+                className="inline-block rounded-md bg-foreground px-5 py-3 text-xs font-bold uppercase tracking-[0.12em] text-background"
               >
                 {newsletter.introButtonText}
               </a>
             ) : (
-              <span className="inline-block rounded-md bg-foreground px-5 py-3 text-xs uppercase tracking-[0.12em] text-background">
+              <span className="inline-block rounded-md bg-foreground px-5 py-3 text-xs font-bold uppercase tracking-[0.12em] text-background">
                 {newsletter.introButtonText}
               </span>
             )}
@@ -345,12 +345,12 @@ function NewsletterPreview({
                       target="_blank"
                       rel="noreferrer"
                       title={item.linkUrl}
-                      className="inline-block rounded-md bg-foreground px-5 py-3 text-xs uppercase tracking-[0.12em] text-background"
+                      className="inline-block rounded-md bg-foreground px-5 py-3 text-xs font-bold uppercase tracking-[0.12em] text-background"
                     >
                       {item.buttonText}
                     </a>
                   ) : (
-                    <span className="inline-block rounded-md bg-foreground px-5 py-3 text-xs uppercase tracking-[0.12em] text-background">
+                    <span className="inline-block rounded-md bg-foreground px-5 py-3 text-xs font-bold uppercase tracking-[0.12em] text-background">
                       {item.buttonText}
                     </span>
                   )}

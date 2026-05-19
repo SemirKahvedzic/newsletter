@@ -173,9 +173,9 @@ function renderFeatured(block?: FeaturedBlock | null): string {
 
   const button =
     buttonText && linkUrl
-      ? `<a href="${escapeAttr(linkUrl)}" style="display:inline-block;padding:12px 26px;font-family:Arial,sans-serif;font-size:13px;letter-spacing:0.12em;text-transform:uppercase;color:${BRAND.card};background:${BRAND.ink};text-decoration:none;border:1px solid ${BRAND.ink};border-radius:6px;">${escapeHtml(buttonText)}</a>`
+      ? `<a href="${escapeAttr(linkUrl)}" style="display:inline-block;padding:12px 26px;font-family:Arial,sans-serif;font-size:13px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:${BRAND.card};background:${BRAND.ink};text-decoration:none;border:1px solid ${BRAND.ink};border-radius:6px;">${escapeHtml(buttonText)}</a>`
       : buttonText
-        ? `<span style="display:inline-block;padding:12px 26px;font-family:Arial,sans-serif;font-size:13px;letter-spacing:0.12em;text-transform:uppercase;color:${BRAND.card};background:${BRAND.ink};border-radius:6px;">${escapeHtml(buttonText)}</span>`
+        ? `<span style="display:inline-block;padding:12px 26px;font-family:Arial,sans-serif;font-size:13px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:${BRAND.card};background:${BRAND.ink};border-radius:6px;">${escapeHtml(buttonText)}</span>`
         : "";
 
   return `
@@ -281,7 +281,7 @@ function renderIntroButton(text?: string | null, url?: string | null): string {
   const t = text?.trim();
   if (!t) return "";
   const href = url?.trim();
-  const inner = `<a href="${escapeAttr(href || "#")}" style="display:inline-block;padding:12px 26px;font-family:Arial,sans-serif;font-size:13px;letter-spacing:0.12em;text-transform:uppercase;color:${BRAND.card};background:${BRAND.ink};text-decoration:none;border:1px solid ${BRAND.ink};border-radius:6px;">${escapeHtml(t)}</a>`;
+  const inner = `<a href="${escapeAttr(href || "#")}" style="display:inline-block;padding:12px 26px;font-family:Arial,sans-serif;font-size:13px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:${BRAND.card};background:${BRAND.ink};text-decoration:none;border:1px solid ${BRAND.ink};border-radius:6px;">${escapeHtml(t)}</a>`;
   return `<div style="margin:8px 0 4px;text-align:center;">${inner}</div>`;
 }
 
@@ -297,7 +297,7 @@ function renderItem(it: Item): string {
                 <tr>
                   <td style="background:${BRAND.ink};border-radius:6px;">
                     <a href="${escapeAttr(buttonHref)}"
-                       style="display:inline-block;padding:12px 26px;font-family:Arial,sans-serif;font-size:13px;letter-spacing:0.12em;text-transform:uppercase;color:${BRAND.card};background:${BRAND.ink};text-decoration:none;border:1px solid ${BRAND.ink};border-radius:6px;">
+                       style="display:inline-block;padding:12px 26px;font-family:Arial,sans-serif;font-size:13px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:${BRAND.card};background:${BRAND.ink};text-decoration:none;border:1px solid ${BRAND.ink};border-radius:6px;">
                       ${escapeHtml(it.buttonText)}
                     </a>
                   </td>

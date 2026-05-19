@@ -77,12 +77,24 @@ export function PreviewClient({
   // Detect touch / no-hover devices. On these, the native text-selection
   // toolbar covers our floating "Comment" popup, so we switch to a tap-based
   // flow: tap any section to comment on it as a whole.
+  // We combine several signals because (hover: none) alone misses devices
+  // that report ambiguous hover capability (iPad in desktop mode, some
+  // Android browsers), which broke tap-to-comment in the wild.
   useEffect(() => {
-    const mq = window.matchMedia("(hover: none)");
-    setIsTouch(mq.matches);
-    const handler = (e: MediaQueryListEvent) => setIsTouch(e.matches);
-    mq.addEventListener("change", handler);
-    return () => mq.removeEventListener("change", handler);
+    const noHover = window.matchMedia("(hover: none)");
+    const coarse = window.matchMedia("(pointer: coarse)");
+    const hasTouchApi =
+      "ontouchstart" in window ||
+      (typeof navigator !== "undefined" && navigator.maxTouchPoints > 0);
+    const compute = () => noHover.matches || coarse.matches || hasTouchApi;
+    setIsTouch(compute());
+    const handler = () => setIsTouch(compute());
+    noHover.addEventListener("change", handler);
+    coarse.addEventListener("change", handler);
+    return () => {
+      noHover.removeEventListener("change", handler);
+      coarse.removeEventListener("change", handler);
+    };
   }, []);
 
   const handleSelectionEnd = useCallback(() => {
@@ -235,6 +247,7 @@ export function PreviewClient({
           <CommentableImage
             src={newsletter.heroImageUrl}
             className="block aspect-[2/1] w-full object-cover"
+            alwaysVisible={isTouch}
             onComment={() => openImageComment("HERO_IMAGE", null)}
           />
         ) : newsletter.subtitle ? (
@@ -257,17 +270,18 @@ export function PreviewClient({
                   href={newsletter.introButtonUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-block rounded-md bg-foreground px-5 py-3 text-xs uppercase tracking-[0.12em] text-background"
+                  className="inline-block rounded-md bg-foreground px-5 py-3 text-xs font-bold uppercase tracking-[0.12em] text-background"
                 >
                   {newsletter.introButtonText}
                 </a>
               ) : (
-                <span className="inline-block rounded-md bg-foreground px-5 py-3 text-xs uppercase tracking-[0.12em] text-background">
+                <span className="inline-block rounded-md bg-foreground px-5 py-3 text-xs font-bold uppercase tracking-[0.12em] text-background">
                   {newsletter.introButtonText}
                 </span>
               )}
               <ButtonCommentTrigger
                 className="absolute right-0 top-1/2 -translate-y-1/2"
+                alwaysVisible={isTouch}
                 onClick={() => openButtonComment("INTRO_BUTTON_TEXT", null, newsletter.introButtonText!)}
               />
             </div>
@@ -282,6 +296,7 @@ export function PreviewClient({
                   <CommentableImage
                     src={item.imageUrl}
                     className="block aspect-[2/1] w-full rounded-md object-cover"
+                    alwaysVisible={isTouch}
                     onComment={() => openImageComment("ITEM_IMAGE", item.id)}
                   />
                 ) : null}
@@ -306,7 +321,7 @@ export function PreviewClient({
                       href={item.linkUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-block rounded-md bg-foreground px-5 py-3 text-xs uppercase tracking-[0.12em] text-background no-underline"
+                      className="inline-block rounded-md bg-foreground px-5 py-3 text-xs font-bold uppercase tracking-[0.12em] text-background no-underline"
                     >
                       <FieldText field="ITEM_BUTTON_TEXT" itemId={item.id} as="span">
                         {item.buttonText}
@@ -317,13 +332,14 @@ export function PreviewClient({
                       field="ITEM_BUTTON_TEXT"
                       itemId={item.id}
                       as="span"
-                      className="inline-block rounded-md bg-foreground px-5 py-3 text-xs uppercase tracking-[0.12em] text-background"
+                      className="inline-block rounded-md bg-foreground px-5 py-3 text-xs font-bold uppercase tracking-[0.12em] text-background"
                     >
                       {item.buttonText}
                     </FieldText>
                   )}
                   <ButtonCommentTrigger
                     className="absolute right-0 top-1/2 -translate-y-1/2"
+                    alwaysVisible={isTouch}
                     onClick={() => openButtonComment("ITEM_BUTTON_TEXT", item.id, item.buttonText)}
                   />
                 </div>
@@ -388,15 +404,29 @@ function FieldText({
   );
 }
 
-function ButtonCommentTrigger({ onClick, className }: { onClick: () => void; className?: string }) {
+function ButtonCommentTrigger({
+  onClick,
+  className,
+  alwaysVisible = false,
+}: {
+  onClick: () => void;
+  className?: string;
+  alwaysVisible?: boolean;
+}) {
   return (
     <button
       type="button"
-      onClick={onClick}
+      onClick={(e) => {
+        e.stopPropagation();
+        onClick();
+      }}
       title="Comment on button text or link"
       aria-label="Comment on button"
       className={cn(
-        "z-10 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border bg-card text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus:opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100",
+        "z-10 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border bg-card text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus:opacity-100",
+        alwaysVisible
+          ? "opacity-100"
+          : "[@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100",
         className,
       )}
     >
@@ -409,10 +439,12 @@ function CommentableImage({
   src,
   className,
   onComment,
+  alwaysVisible = false,
 }: {
   src: string;
   className?: string;
   onComment: () => void;
+  alwaysVisible?: boolean;
 }) {
   return (
     <div className="group relative">
@@ -420,8 +452,16 @@ function CommentableImage({
       <img src={src} alt="" className={className} />
       <button
         type="button"
-        onClick={onComment}
-        className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-md bg-foreground/90 px-2.5 py-1.5 text-[11px] font-medium text-background shadow-md transition-opacity hover:bg-foreground focus:outline-none focus:ring-2 focus:ring-offset-2 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:focus:opacity-100"
+        onClick={(e) => {
+          e.stopPropagation();
+          onComment();
+        }}
+        className={cn(
+          "absolute right-2 top-2 inline-flex items-center gap-1 rounded-md bg-foreground/90 px-2.5 py-1.5 text-[11px] font-medium text-background shadow-md transition-opacity hover:bg-foreground focus:outline-none focus:ring-2 focus:ring-offset-2",
+          alwaysVisible
+            ? "opacity-100"
+            : "[@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:focus:opacity-100",
+        )}
       >
         <ImageIcon className="h-3 w-3" />
         Comment on image
