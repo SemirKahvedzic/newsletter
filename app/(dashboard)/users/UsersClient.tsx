@@ -124,7 +124,89 @@ export function UsersClient({ initialUsers, currentUserId }: Props) {
         <InviteDialog onInvited={() => router.refresh()} />
       </div>
 
-      <Card>
+      {/* Mobile + iPad portrait: stack of cards */}
+      <div className="space-y-3 md:hidden">
+        {initialUsers.map((u) => {
+          const isSelf = u.id === currentUserId;
+          const isBusy = busyId === u.id;
+          return (
+            <Card key={u.id} className="p-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="font-medium">{u.name ?? u.email.split("@")[0]}</p>
+                    {u.protected ? (
+                      <Badge variant="accent" title="Cannot be removed">
+                        <Shield className="mr-1 h-3 w-3" /> Protected
+                      </Badge>
+                    ) : null}
+                    {isSelf ? <Badge variant="outline">You</Badge> : null}
+                  </div>
+                  <p className="break-all text-xs text-muted-foreground">{u.email}</p>
+                </div>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  disabled={u.protected || isSelf || isBusy}
+                  onClick={() => deleteUser(u)}
+                  title={u.protected ? "Protected" : isSelf ? "You can't delete yourself" : "Remove"}
+                >
+                  {isBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+                </Button>
+              </div>
+              <div className="mt-3 grid grid-cols-2 gap-3 text-xs">
+                <div>
+                  <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Role</p>
+                  <div className="mt-1">
+                    {u.protected ? (
+                      <Badge variant="default">{u.role.toLowerCase()}</Badge>
+                    ) : (
+                      <Select
+                        value={u.role}
+                        onValueChange={(v) => changeRole(u, v as Role)}
+                        disabled={isBusy || isSelf}
+                      >
+                        <SelectTrigger className="h-8 w-full text-xs">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value={Role.MANAGER}>Manager</SelectItem>
+                          <SelectItem value={Role.ADMIN}>Admin</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    )}
+                  </div>
+                </div>
+                <div>
+                  <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Last seen</p>
+                  <div className="mt-1">
+                    <LastSeenCell lastSeenAt={u.lastSeenAt} isSelf={isSelf} />
+                  </div>
+                </div>
+                <div>
+                  <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Joined</p>
+                  <p className="mt-1 text-muted-foreground">{formatDate(u.createdAt)}</p>
+                </div>
+                <div>
+                  <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Activity</p>
+                  <p className="mt-1 text-muted-foreground">
+                    {u._count.storyFolders} folder{u._count.storyFolders === 1 ? "" : "s"}
+                  </p>
+                </div>
+                {u.invitedBy ? (
+                  <div className="col-span-2">
+                    <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Invited by</p>
+                    <p className="mt-1 break-all text-muted-foreground">{u.invitedBy.email}</p>
+                  </div>
+                ) : null}
+              </div>
+            </Card>
+          );
+        })}
+      </div>
+
+      {/* Desktop / iPad landscape: table */}
+      <Card className="hidden md:block">
         <Table>
           <TableHeader>
             <TableRow>

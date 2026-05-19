@@ -71,7 +71,7 @@ export function PreviewClient({
 
   const articleRef = useRef<HTMLDivElement>(null);
 
-  const handleMouseUp = useCallback(() => {
+  const handleSelectionEnd = useCallback(() => {
     const selection = window.getSelection();
     if (!selection || selection.isCollapsed) {
       setPopupPosition(null);
@@ -101,17 +101,26 @@ export function PreviewClient({
     const contextAfter = fullText.slice(indexInField + text.length, indexInField + text.length + CONTEXT_LEN);
 
     const rect = range.getBoundingClientRect();
+    const viewportWidth = window.innerWidth;
+    const popupHalf = 60; // approx half-width of the "Comment" button
+    const margin = 8;
+    const rawLeft = rect.left + rect.width / 2;
+    const clampedLeft = Math.max(popupHalf + margin, Math.min(rawLeft, viewportWidth - popupHalf - margin));
+    const fitsAbove = rect.top >= 44 + margin;
+    const top = fitsAbove ? rect.top - 44 : Math.min(window.innerHeight - 40, rect.bottom + 8);
+
     setAnchor({ field, itemId, selectedText: text, contextBefore, contextAfter });
-    setPopupPosition({
-      top: Math.max(8, rect.top - 44),
-      left: rect.left + rect.width / 2,
-    });
+    setPopupPosition({ top, left: clampedLeft });
   }, []);
 
   useEffect(() => {
-    document.addEventListener("mouseup", handleMouseUp);
-    return () => document.removeEventListener("mouseup", handleMouseUp);
-  }, [handleMouseUp]);
+    document.addEventListener("mouseup", handleSelectionEnd);
+    document.addEventListener("touchend", handleSelectionEnd);
+    return () => {
+      document.removeEventListener("mouseup", handleSelectionEnd);
+      document.removeEventListener("touchend", handleSelectionEnd);
+    };
+  }, [handleSelectionEnd]);
 
   function openDialog() {
     if (!anchor) return;
@@ -318,7 +327,7 @@ function CommentableImage({
       <button
         type="button"
         onClick={onComment}
-        className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-md bg-foreground/90 px-2.5 py-1.5 text-[11px] font-medium text-background opacity-0 shadow-md transition-opacity hover:bg-foreground focus:opacity-100 focus:outline-none focus:ring-2 focus:ring-offset-2 group-hover:opacity-100"
+        className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-md bg-foreground/90 px-2.5 py-1.5 text-[11px] font-medium text-background shadow-md transition-opacity hover:bg-foreground focus:outline-none focus:ring-2 focus:ring-offset-2 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:focus:opacity-100"
       >
         <ImageIcon className="h-3 w-3" />
         Comment on image
@@ -330,14 +339,31 @@ function CommentableImage({
 function FooterHtmlPreview({ html }: { html: string }) {
   // Iframe + srcDoc so user's <style> rules stay scoped and don't leak into the preview page.
   const srcDoc = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0">${html}</body></html>`;
+  const iframeRef = useRef<HTMLIFrameElement>(null);
+  const [height, setHeight] = useState<number | null>(null);
+
+  const measure = useCallback(() => {
+    const doc = iframeRef.current?.contentDocument;
+    if (!doc?.body) return;
+    const measured = Math.max(doc.body.scrollHeight, doc.documentElement.scrollHeight);
+    if (measured > 0) setHeight(measured);
+  }, []);
+
+  useEffect(() => {
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [measure]);
+
   return (
     <div className="mt-10">
       <iframe
+        ref={iframeRef}
         title="Newsletter footer preview"
         srcDoc={srcDoc}
         sandbox="allow-same-origin"
+        onLoad={measure}
         className="block w-full rounded-md border bg-stone-100"
-        style={{ height: "900px" }}
+        style={{ height: height ? `${height}px` : "400px" }}
       />
     </div>
   );
@@ -485,8 +511,8 @@ function CommentDialog({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <div className="w-full max-w-md rounded-lg bg-background p-6 shadow-xl">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-0 sm:items-center sm:p-4">
+      <div className="max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-lg bg-background p-5 shadow-xl sm:rounded-lg sm:p-6">
         <div className="mb-4 flex items-start justify-between">
           <div>
             <p className="text-xs uppercase tracking-wider text-muted-foreground">New comment</p>
@@ -511,7 +537,7 @@ function CommentDialog({
         </div>
 
         <form onSubmit={submit} className="space-y-3">
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <div>
               <Label htmlFor="name" className="text-xs">Your name *</Label>
               <Input id="name" value={name} onChange={(e) => setName(e.target.value)} required maxLength={120} className="mt-1" />

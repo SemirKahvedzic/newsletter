@@ -25,6 +25,7 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn, formatDate, truncate } from "@/lib/utils";
 
 type Seo = { seoTitle: string; seoDescription: string; abstract: string };
@@ -372,7 +373,8 @@ export function TranslateDocClient({ tonePresets, savedDocs }: Props) {
               }}
               onDragLeave={() => setDragging(false)}
               onDrop={onDrop}
-              className={`flex flex-col items-center justify-center rounded-md border-2 border-dashed p-16 text-center transition-colors ${
+              onClick={() => !busy && fileRef.current?.click()}
+              className={`flex cursor-pointer flex-col items-center justify-center rounded-md border-2 border-dashed p-10 text-center transition-colors sm:p-16 ${
                 dragging ? "border-champagne bg-champagne/10" : "border-border"
               }`}
             >
@@ -387,7 +389,10 @@ export function TranslateDocClient({ tonePresets, savedDocs }: Props) {
               ) : (
                 <>
                   <FileUp className="mb-4 h-10 w-10 text-muted-foreground" strokeWidth={1.5} />
-                  <p className="font-display text-xl">Drop your Italian document here</p>
+                  <p className="font-display text-xl">
+                    <span className="hidden [@media(hover:hover)]:inline">Drop your Italian document here</span>
+                    <span className="[@media(hover:hover)]:hidden">Tap to upload an Italian document</span>
+                  </p>
                   <p className="mt-2 text-sm text-muted-foreground">
                     .docx, .txt, or .md — up to 10MB
                   </p>
@@ -401,7 +406,14 @@ export function TranslateDocClient({ tonePresets, savedDocs }: Props) {
                       if (f) handleFile(f);
                     }}
                   />
-                  <Button className="mt-6" size="lg" onClick={() => fileRef.current?.click()}>
+                  <Button
+                    className="mt-6"
+                    size="lg"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      fileRef.current?.click();
+                    }}
+                  >
                     <FileUp className="mr-2 h-4 w-4" /> Browse files
                   </Button>
                 </>
@@ -450,17 +462,18 @@ export function TranslateDocClient({ tonePresets, savedDocs }: Props) {
             </div>
             <div className="flex items-center gap-2">
               {savedId && dirty ? (
-                <Button variant="outline" size="sm" onClick={saveChanges} disabled={saving}>
-                  {saving ? <Loader2 className="mr-2 h-3 w-3 animate-spin" /> : <Save className="mr-2 h-3 w-3" />}
-                  Save changes
+                <Button variant="outline" size="sm" onClick={saveChanges} disabled={saving} title="Save changes">
+                  {saving ? <Loader2 className="h-3 w-3 animate-spin sm:mr-2" /> : <Save className="h-3 w-3 sm:mr-2" />}
+                  <span className="hidden sm:inline">Save changes</span>
                 </Button>
               ) : null}
-              <Button variant="ghost" size="sm" onClick={copyToClipboard}>
-                <Copy className="mr-2 h-3 w-3" /> Copy all
+              <Button variant="ghost" size="sm" onClick={copyToClipboard} title="Copy all">
+                <Copy className="h-3 w-3 sm:mr-2" />
+                <span className="hidden sm:inline">Copy all</span>
               </Button>
-              <Button onClick={downloadDocx} disabled={busy}>
-                {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
-                Download .docx
+              <Button onClick={downloadDocx} disabled={busy} title="Download .docx">
+                {busy ? <Loader2 className="h-4 w-4 animate-spin sm:mr-2" /> : <Download className="h-4 w-4 sm:mr-2" />}
+                <span className="hidden sm:inline">Download .docx</span>
               </Button>
               <Button variant="ghost" size="icon" onClick={reset} title="Close editor">
                 <X className="h-4 w-4" />
@@ -493,7 +506,37 @@ export function TranslateDocClient({ tonePresets, savedDocs }: Props) {
             </CardContent>
           </Card>
 
-          <div className="grid gap-4 lg:grid-cols-2">
+          {/* Mobile + iPad portrait: tabbed view — switch between Italian and English */}
+          <Tabs defaultValue="en" className="lg:hidden">
+            <TabsList className="grid h-auto w-full grid-cols-2">
+              <TabsTrigger value="it" className="py-2">Italian</TabsTrigger>
+              <TabsTrigger value="en" className="py-2">English</TabsTrigger>
+            </TabsList>
+            <TabsContent value="it">
+              <Card>
+                <CardContent className="space-y-2 pt-6">
+                  <Label>Italian (original)</Label>
+                  <Textarea value={result.originalText} readOnly rows={18} className="bg-muted/40 font-sans" />
+                </CardContent>
+              </Card>
+            </TabsContent>
+            <TabsContent value="en">
+              <Card>
+                <CardContent className="space-y-2 pt-6">
+                  <Label>English (translated — edit before downloading if you like)</Label>
+                  <Textarea
+                    value={editedTranslation}
+                    onChange={(e) => setEditedTranslation(e.target.value)}
+                    rows={18}
+                    className="font-sans"
+                  />
+                </CardContent>
+              </Card>
+            </TabsContent>
+          </Tabs>
+
+          {/* Desktop: side-by-side */}
+          <div className="hidden gap-4 lg:grid lg:grid-cols-2">
             <Card>
               <CardContent className="space-y-2 pt-6">
                 <Label>Italian (original)</Label>
@@ -615,8 +658,8 @@ function SavedDocsSection({
         disabled={busy}
         title="Open in editor"
       >
-        <FolderOpen className="mr-2 h-3 w-3" />
-        Open
+        <FolderOpen className="h-3 w-3 sm:mr-2" />
+        <span className="hidden sm:inline">Open</span>
       </Button>
       <Button
         variant="ghost"
@@ -624,8 +667,8 @@ function SavedDocsSection({
         onClick={() => onDownload(d.id, d.filename)}
         title="Download .docx"
       >
-        <Download className="mr-2 h-3 w-3" />
-        .docx
+        <Download className="h-3 w-3 sm:mr-2" />
+        <span className="hidden sm:inline">.docx</span>
       </Button>
       {d.canDelete ? (
         <Button

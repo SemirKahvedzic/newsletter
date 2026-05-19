@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { auth, signOut } from "@/lib/auth";
 import { Sidebar } from "@/components/nav/Sidebar";
+import { MobileNav } from "@/components/nav/MobileNav";
 import { ThemeToggle } from "@/components/shared/ThemeToggle";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -11,6 +12,12 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const session = await auth();
   if (!session?.user) redirect("/login");
   const superAdmin = isSuperAdminSession(session);
+  const userLabel = session.user.name ?? session.user.email ?? "";
+
+  async function signOutAction() {
+    "use server";
+    await signOut({ redirectTo: "/login" });
+  }
 
   return (
     <div className="min-h-screen bg-background">
@@ -26,17 +33,11 @@ export default async function DashboardLayout({ children }: { children: React.Re
             <Sidebar role={session.user.role} isSuperAdmin={superAdmin} />
           </div>
           <div className="border-t p-4 text-xs">
-            <p className="truncate font-medium">{session.user.name ?? session.user.email}</p>
+            <p className="truncate font-medium">{userLabel}</p>
             <p className="mt-1 flex items-center gap-2 text-muted-foreground">
               <Badge variant="outline">{session.user.role.toLowerCase()}</Badge>
             </p>
-            <form
-              action={async () => {
-                "use server";
-                await signOut({ redirectTo: "/login" });
-              }}
-              className="mt-3"
-            >
+            <form action={signOutAction} className="mt-3">
               <Button type="submit" variant="ghost" size="sm" className="w-full justify-start px-0 text-xs text-muted-foreground hover:bg-transparent hover:text-foreground">
                 Sign out
               </Button>
@@ -45,15 +46,21 @@ export default async function DashboardLayout({ children }: { children: React.Re
         </aside>
 
         <div className="flex min-h-screen flex-col">
-          <header className="flex h-14 items-center justify-between border-b bg-card px-6">
-            <div className="md:hidden">
+          <header className="flex h-14 items-center justify-between border-b bg-card px-4 md:px-6">
+            <div className="flex items-center gap-2 md:hidden">
+              <MobileNav
+                role={session.user.role}
+                isSuperAdmin={superAdmin}
+                userLabel={userLabel}
+                signOutAction={signOutAction}
+              />
               <Link href="/" className="font-display text-lg tracking-tight">Roarington</Link>
             </div>
             <div className="ml-auto flex items-center gap-2">
               <ThemeToggle />
             </div>
           </header>
-          <main className="flex-1 p-6 md:p-8 lg:p-10">{children}</main>
+          <main className="flex-1 p-4 sm:p-6 md:p-8 lg:p-10">{children}</main>
         </div>
       </div>
     </div>

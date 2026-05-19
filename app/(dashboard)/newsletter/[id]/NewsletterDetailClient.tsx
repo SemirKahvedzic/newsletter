@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Copy, Loader2, RefreshCw, Send, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -347,15 +347,32 @@ function NewsletterPreview({
 function FooterHtmlPreview({ html }: { html: string }) {
   // Render in an iframe so the user's <style> rules don't leak into the dashboard.
   const srcDoc = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0">${html}</body></html>`;
+  const iframeRef = useRef<HTMLIFrameElement>(null);
+  const [height, setHeight] = useState<number | null>(null);
+
+  const measure = useCallback(() => {
+    const doc = iframeRef.current?.contentDocument;
+    if (!doc?.body) return;
+    const measured = Math.max(doc.body.scrollHeight, doc.documentElement.scrollHeight);
+    if (measured > 0) setHeight(measured);
+  }, []);
+
+  useEffect(() => {
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [measure]);
+
   return (
     <div className="mt-10">
       <p className="mb-2 text-[10px] uppercase tracking-wider text-muted-foreground">Custom footer (HTML)</p>
       <iframe
+        ref={iframeRef}
         title="Newsletter footer preview"
         srcDoc={srcDoc}
         sandbox="allow-same-origin"
+        onLoad={measure}
         className="block w-full rounded-md border bg-stone-100"
-        style={{ height: "900px" }}
+        style={{ height: height ? `${height}px` : "400px" }}
       />
     </div>
   );

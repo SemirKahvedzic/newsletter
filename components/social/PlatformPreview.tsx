@@ -219,7 +219,7 @@ function InstagramCarousel({ images }: { images: Image[] }) {
             <button
               type="button"
               onClick={prev}
-              className="absolute left-2 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-full bg-white/90 text-neutral-900 shadow hover:bg-white"
+              className="absolute left-2 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-full bg-white/90 text-neutral-900 shadow hover:bg-white [@media(hover:none)]:h-10 [@media(hover:none)]:w-10"
               aria-label="Previous image"
             >
               <ChevronLeft className="h-4 w-4" />
@@ -229,7 +229,7 @@ function InstagramCarousel({ images }: { images: Image[] }) {
             <button
               type="button"
               onClick={next}
-              className="absolute right-2 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-full bg-white/90 text-neutral-900 shadow hover:bg-white"
+              className="absolute right-2 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-full bg-white/90 text-neutral-900 shadow hover:bg-white [@media(hover:none)]:h-10 [@media(hover:none)]:w-10"
               aria-label="Next image"
             >
               <ChevronRight className="h-4 w-4" />
@@ -241,12 +241,16 @@ function InstagramCarousel({ images }: { images: Image[] }) {
                 key={img.key}
                 type="button"
                 onClick={() => setIndex(i)}
-                className={cn(
-                  "h-1.5 w-1.5 rounded-full transition-all",
-                  i === safeIndex ? "bg-white" : "bg-white/55"
-                )}
+                className="grid place-items-center p-1.5 [@media(hover:hover)]:p-0"
                 aria-label={`Go to image ${i + 1}`}
-              />
+              >
+                <span
+                  className={cn(
+                    "block h-1.5 w-1.5 rounded-full transition-all",
+                    i === safeIndex ? "bg-white" : "bg-white/55"
+                  )}
+                />
+              </button>
             ))}
           </div>
         </>

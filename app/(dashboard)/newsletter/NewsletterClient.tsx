@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -852,6 +852,16 @@ function EditorView({
   onClose: () => void;
 }) {
   const saved = editor.newsletterId !== null;
+  const [isNarrow, setIsNarrow] = useState(false);
+  useEffect(() => {
+    // Monaco's chrome (line numbers, gutter, scrollbars) is unusable on touch.
+    // Fall back to a plain textarea when the viewport can't accommodate it.
+    const mq = window.matchMedia("(max-width: 767px)");
+    setIsNarrow(mq.matches);
+    const handler = (e: MediaQueryListEvent) => setIsNarrow(e.matches);
+    mq.addEventListener("change", handler);
+    return () => mq.removeEventListener("change", handler);
+  }, []);
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border bg-champagne/10 px-4 py-3">
@@ -1063,22 +1073,33 @@ function EditorView({
               </span>
               <span>{editor.footerHtml.length.toLocaleString()} chars</span>
             </div>
-            <MonacoEditor
-              height="420px"
-              defaultLanguage="html"
-              value={editor.footerHtml}
-              onChange={(v) => onFooterHtmlChange(v ?? "")}
-              theme="vs"
-              options={{
-                minimap: { enabled: false },
-                fontSize: 13,
-                wordWrap: "on",
-                lineNumbers: "on",
-                scrollBeyondLastLine: false,
-                automaticLayout: true,
-                tabSize: 2,
-              }}
-            />
+            {isNarrow ? (
+              <Textarea
+                value={editor.footerHtml}
+                onChange={(e) => onFooterHtmlChange(e.target.value)}
+                rows={16}
+                spellCheck={false}
+                className="rounded-none border-0 font-mono text-[13px] focus-visible:ring-0"
+                placeholder="<div>…custom footer HTML…</div>"
+              />
+            ) : (
+              <MonacoEditor
+                height="420px"
+                defaultLanguage="html"
+                value={editor.footerHtml}
+                onChange={(v) => onFooterHtmlChange(v ?? "")}
+                theme="vs"
+                options={{
+                  minimap: { enabled: false },
+                  fontSize: 13,
+                  wordWrap: "on",
+                  lineNumbers: "on",
+                  scrollBeyondLastLine: false,
+                  automaticLayout: true,
+                  tabSize: 2,
+                }}
+              />
+            )}
           </div>
         </CardContent>
       </Card>

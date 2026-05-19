@@ -248,14 +248,18 @@ export function StoriesClient({ initialFolders }: Props) {
             }}
             onDragLeave={() => setDragging(false)}
             onDrop={onDrop}
-            className={`flex flex-col items-center justify-center rounded-md border-2 border-dashed p-10 text-center transition-colors ${
+            className={`flex flex-col items-center justify-center rounded-md border-2 border-dashed p-6 text-center transition-colors sm:p-10 ${
               dragging ? "border-champagne bg-champagne/10" : "border-border"
             }`}
           >
             <FolderUp className="mb-3 h-8 w-8 text-muted-foreground" strokeWidth={1.5} />
-            <p className="font-display text-lg">Drop a folder here</p>
+            <p className="font-display text-lg">
+              <span className="hidden [@media(hover:hover)]:inline">Drop a folder here</span>
+              <span className="[@media(hover:hover)]:hidden">Add files to a new folder</span>
+            </p>
             <p className="mt-1 text-xs text-muted-foreground">
-              Or pick from disk — folder structure is preserved
+              <span className="hidden [@media(hover:hover)]:inline">Or pick from disk — folder structure is preserved</span>
+              <span className="[@media(hover:hover)]:hidden">Folder picker isn't available on mobile — tap below to select files</span>
             </p>
             <input
               ref={folderInputRef}
@@ -272,12 +276,18 @@ export function StoriesClient({ initialFolders }: Props) {
               hidden
               onChange={(e) => stageFromInput(e.target.files, "files")}
             />
-            <div className="mt-4 flex gap-2">
-              <Button variant="outline" onClick={() => folderInputRef.current?.click()}>
+            <div className="mt-4 flex flex-wrap justify-center gap-2">
+              <Button
+                variant="outline"
+                onClick={() => folderInputRef.current?.click()}
+                className="hidden [@media(hover:hover)]:inline-flex"
+              >
                 <FolderUp className="mr-2 h-4 w-4" /> Choose folder
               </Button>
               <Button variant="ghost" onClick={() => fileInputRef.current?.click()}>
-                <Upload className="mr-2 h-4 w-4" /> Add files instead
+                <Upload className="mr-2 h-4 w-4" />
+                <span className="hidden [@media(hover:hover)]:inline">Add files instead</span>
+                <span className="[@media(hover:hover)]:hidden">Add files</span>
               </Button>
             </div>
           </div>

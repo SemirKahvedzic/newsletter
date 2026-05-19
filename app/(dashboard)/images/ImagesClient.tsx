@@ -437,7 +437,7 @@ function ImageCard({
     <Card>
       <CardContent className="space-y-4 pt-6">
         <div className="flex items-start gap-3">
-          <div className="aspect-[4/3] w-28 shrink-0 overflow-hidden rounded-sm bg-muted">
+          <div className="aspect-[4/3] w-20 shrink-0 overflow-hidden rounded-sm bg-muted sm:w-28">
             {item.processedUrl ? (
               <img src={item.processedUrl} alt={item.filename} className="h-full w-full object-cover" />
             ) : (
@@ -445,7 +445,7 @@ function ImageCard({
             )}
           </div>
           <div className="min-w-0 flex-1">
-            <p className="truncate font-medium">{item.filename}</p>
+            <p className="break-words font-medium">{item.filename}</p>
             <p className="text-xs text-muted-foreground">
               {formatBytes(item.originalBytes)}
               {item.processedBytes ? (
