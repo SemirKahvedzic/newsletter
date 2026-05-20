@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   Bookmark,
   ChevronLeft,
@@ -13,10 +13,110 @@ import {
   Send,
   Share2,
   ThumbsUp,
+  X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 type Image = { key: string; url: string };
+
+function Lightbox({
+  images,
+  index,
+  onIndexChange,
+  onClose,
+}: {
+  images: Image[];
+  index: number;
+  onIndexChange: (i: number) => void;
+  onClose: () => void;
+}) {
+  const total = images.length;
+  const safeIndex = Math.min(Math.max(index, 0), total - 1);
+  const current = images[safeIndex];
+
+  const goPrev = useCallback(() => {
+    onIndexChange((safeIndex - 1 + total) % total);
+  }, [safeIndex, total, onIndexChange]);
+  const goNext = useCallback(() => {
+    onIndexChange((safeIndex + 1) % total);
+  }, [safeIndex, total, onIndexChange]);
+
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") onClose();
+      else if (e.key === "ArrowLeft" && total > 1) goPrev();
+      else if (e.key === "ArrowRight" && total > 1) goNext();
+    }
+    document.addEventListener("keydown", onKey);
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [goPrev, goNext, onClose, total]);
+
+  if (!current) return null;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4"
+      role="dialog"
+      aria-modal="true"
+      onClick={onClose}
+    >
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          onClose();
+        }}
+        className="absolute right-4 top-4 grid h-10 w-10 place-items-center rounded-full bg-white/10 text-white hover:bg-white/20"
+        aria-label="Close"
+      >
+        <X className="h-5 w-5" />
+      </button>
+      {total > 1 ? (
+        <span className="absolute left-4 top-4 rounded-full bg-white/10 px-3 py-1 text-xs font-medium text-white">
+          {safeIndex + 1} / {total}
+        </span>
+      ) : null}
+      {total > 1 ? (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            goPrev();
+          }}
+          className="absolute left-2 top-1/2 grid h-12 w-12 -translate-y-1/2 place-items-center rounded-full bg-white/10 text-white hover:bg-white/20 md:left-6"
+          aria-label="Previous image"
+        >
+          <ChevronLeft className="h-6 w-6" />
+        </button>
+      ) : null}
+      {total > 1 ? (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            goNext();
+          }}
+          className="absolute right-2 top-1/2 grid h-12 w-12 -translate-y-1/2 place-items-center rounded-full bg-white/10 text-white hover:bg-white/20 md:right-6"
+          aria-label="Next image"
+        >
+          <ChevronRight className="h-6 w-6" />
+        </button>
+      ) : null}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={current.url}
+        alt=""
+        className="max-h-[90vh] max-w-[90vw] object-contain"
+        onClick={(e) => e.stopPropagation()}
+      />
+    </div>
+  );
+}
 
 type Props = {
   body: string;
@@ -59,19 +159,50 @@ function Avatar({ size = "md" }: { size?: "sm" | "md" | "lg" }) {
   );
 }
 
-function ImagesGrid({ images, platform }: { images: Image[]; platform: "linkedin" | "instagram" | "facebook" }) {
+function ImageTile({
+  src,
+  className,
+  onClick,
+  overlay,
+}: {
+  src: string;
+  className?: string;
+  onClick?: () => void;
+  overlay?: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn("relative block h-full w-full bg-black", className)}
+      aria-label="Open image"
+    >
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={src} alt="" className="h-full w-full object-cover" loading="lazy" />
+      {overlay}
+    </button>
+  );
+}
+
+function ImagesGrid({
+  images,
+  platform,
+  onImageClick,
+}: {
+  images: Image[];
+  platform: "linkedin" | "instagram" | "facebook";
+  onImageClick: (index: number) => void;
+}) {
   if (images.length === 0) return null;
   const square = platform === "instagram";
   const aspect = square ? "aspect-square" : "aspect-[4/3]";
 
   if (images.length === 1) {
     return (
-      // eslint-disable-next-line @next/next/no-img-element
-      <img
+      <ImageTile
         src={images[0].url}
-        alt=""
-        className={cn("w-full bg-black object-cover", aspect)}
-        loading="lazy"
+        className={cn("w-full", aspect)}
+        onClick={() => onImageClick(0)}
       />
     );
   }
@@ -79,15 +210,8 @@ function ImagesGrid({ images, platform }: { images: Image[]; platform: "linkedin
   if (images.length === 2) {
     return (
       <div className={cn("grid grid-cols-2 gap-0.5", aspect)}>
-        {images.slice(0, 2).map((img) => (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            key={img.key}
-            src={img.url}
-            alt=""
-            className="h-full w-full object-cover"
-            loading="lazy"
-          />
+        {images.slice(0, 2).map((img, i) => (
+          <ImageTile key={img.key} src={img.url} onClick={() => onImageClick(i)} />
         ))}
       </div>
     );
@@ -96,17 +220,13 @@ function ImagesGrid({ images, platform }: { images: Image[]; platform: "linkedin
   if (images.length === 3) {
     return (
       <div className={cn("grid grid-cols-2 gap-0.5", aspect)}>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
+        <ImageTile
           src={images[0].url}
-          alt=""
-          className="row-span-2 h-full w-full object-cover"
-          loading="lazy"
+          className="row-span-2"
+          onClick={() => onImageClick(0)}
         />
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={images[1].url} alt="" className="h-full w-full object-cover" loading="lazy" />
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={images[2].url} alt="" className="h-full w-full object-cover" loading="lazy" />
+        <ImageTile src={images[1].url} onClick={() => onImageClick(1)} />
+        <ImageTile src={images[2].url} onClick={() => onImageClick(2)} />
       </div>
     );
   }
@@ -116,15 +236,18 @@ function ImagesGrid({ images, platform }: { images: Image[]; platform: "linkedin
   return (
     <div className={cn("grid grid-cols-2 gap-0.5", aspect)}>
       {visible.map((img, i) => (
-        <div key={img.key} className="relative h-full w-full bg-black">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={img.url} alt="" className="h-full w-full object-cover" loading="lazy" />
-          {i === 3 && remaining > 0 ? (
-            <div className="absolute inset-0 grid place-items-center bg-black/55 text-2xl font-semibold text-white">
-              +{remaining}
-            </div>
-          ) : null}
-        </div>
+        <ImageTile
+          key={img.key}
+          src={img.url}
+          onClick={() => onImageClick(i === 3 && remaining > 0 ? 4 : i)}
+          overlay={
+            i === 3 && remaining > 0 ? (
+              <span className="absolute inset-0 grid place-items-center bg-black/55 text-2xl font-semibold text-white">
+                +{remaining}
+              </span>
+            ) : null
+          }
+        />
       ))}
     </div>
   );
@@ -133,6 +256,7 @@ function ImagesGrid({ images, platform }: { images: Image[]; platform: "linkedin
 // ─── LinkedIn ─────────────────────────────────────────────────────────────
 
 export function LinkedInPreview({ body, tags, images }: Props) {
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   return (
     <div className="overflow-hidden rounded-md border border-neutral-300 bg-white text-neutral-900 shadow-sm">
       <div className="flex items-start gap-3 p-3">
@@ -150,7 +274,15 @@ export function LinkedInPreview({ body, tags, images }: Props) {
         <p className="whitespace-pre-wrap">{body || <span className="italic text-neutral-400">Post body…</span>}</p>
         {tags ? <p className="mt-2 break-words text-[#0a66c2]">{tags}</p> : null}
       </div>
-      <ImagesGrid images={images} platform="linkedin" />
+      <ImagesGrid images={images} platform="linkedin" onImageClick={setLightboxIndex} />
+      {lightboxIndex !== null ? (
+        <Lightbox
+          images={images}
+          index={lightboxIndex}
+          onIndexChange={setLightboxIndex}
+          onClose={() => setLightboxIndex(null)}
+        />
+      ) : null}
       <div className="flex items-center justify-between border-t border-neutral-200 px-2 py-1 text-xs text-neutral-600">
         <div className="flex items-center gap-1">
           <span className="grid h-4 w-4 place-items-center rounded-full bg-[#0a66c2] text-[10px] text-white">
@@ -175,7 +307,13 @@ export function LinkedInPreview({ body, tags, images }: Props) {
 
 // ─── Instagram ───────────────────────────────────────────────────────────
 
-function InstagramCarousel({ images }: { images: Image[] }) {
+function InstagramCarousel({
+  images,
+  onImageClick,
+}: {
+  images: Image[];
+  onImageClick: (index: number) => void;
+}) {
   const [index, setIndex] = useState(0);
 
   useEffect(() => {
@@ -203,13 +341,20 @@ function InstagramCarousel({ images }: { images: Image[] }) {
 
   return (
     <div className="relative">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src={current.url}
-        alt=""
-        className="aspect-[4/5] w-full bg-black object-cover"
-        loading="lazy"
-      />
+      <button
+        type="button"
+        onClick={() => onImageClick(safeIndex)}
+        className="block w-full"
+        aria-label="Open image"
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={current.url}
+          alt=""
+          className="aspect-[4/5] w-full bg-black object-cover"
+          loading="lazy"
+        />
+      </button>
       {isMulti ? (
         <>
           <span className="absolute right-2 top-2 rounded-full bg-black/65 px-2 py-0.5 text-[10px] font-medium text-white">
@@ -260,6 +405,7 @@ function InstagramCarousel({ images }: { images: Image[] }) {
 }
 
 export function InstagramPreview({ body, tags, images }: Props) {
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   return (
     <div className="overflow-hidden rounded-md border border-neutral-300 bg-white text-neutral-900 shadow-sm">
       <div className="flex items-center gap-2 px-3 py-2">
@@ -269,7 +415,15 @@ export function InstagramPreview({ body, tags, images }: Props) {
         <span className="text-xs text-neutral-500">20m</span>
         <MoreHorizontal className="ml-auto h-4 w-4 text-neutral-500" />
       </div>
-      <InstagramCarousel images={images} />
+      <InstagramCarousel images={images} onImageClick={setLightboxIndex} />
+      {lightboxIndex !== null && images.length > 0 ? (
+        <Lightbox
+          images={images}
+          index={lightboxIndex}
+          onIndexChange={setLightboxIndex}
+          onClose={() => setLightboxIndex(null)}
+        />
+      ) : null}
       <div className="flex items-center gap-3 px-3 py-2">
         <Heart className="h-5 w-5" strokeWidth={1.8} />
         <MessageCircle className="h-5 w-5" strokeWidth={1.8} />
@@ -296,6 +450,7 @@ export function InstagramPreview({ body, tags, images }: Props) {
 // ─── Facebook ────────────────────────────────────────────────────────────
 
 export function FacebookPreview({ body, tags, images }: Props) {
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   return (
     <div className="overflow-hidden rounded-md border border-neutral-300 bg-white text-neutral-900 shadow-sm">
       <div className="flex items-start gap-2 p-3">
@@ -312,7 +467,15 @@ export function FacebookPreview({ body, tags, images }: Props) {
         <p className="whitespace-pre-wrap">{body || <span className="italic text-neutral-400">Post body…</span>}</p>
         {tags ? <p className="mt-1 break-words text-[#1877f2]">{tags}</p> : null}
       </div>
-      <ImagesGrid images={images} platform="facebook" />
+      <ImagesGrid images={images} platform="facebook" onImageClick={setLightboxIndex} />
+      {lightboxIndex !== null ? (
+        <Lightbox
+          images={images}
+          index={lightboxIndex}
+          onIndexChange={setLightboxIndex}
+          onClose={() => setLightboxIndex(null)}
+        />
+      ) : null}
       <div className="flex items-center justify-between border-t border-neutral-200 px-3 py-1.5 text-xs text-neutral-600">
         <div className="flex items-center gap-1">
           <span className="grid h-4 w-4 place-items-center rounded-full bg-[#1877f2] text-[10px] text-white">
