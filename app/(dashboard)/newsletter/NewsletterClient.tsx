@@ -1059,7 +1059,6 @@ function EditorView({
 
                 <CharField
                   label="Title"
-                  limit={LIMITS.itemTitle}
                   value={it.title}
                   onChange={(v) => onItemChange(i, { title: v })}
                 />
@@ -1217,27 +1216,29 @@ function CharField({
 }: {
   label: string;
   hint?: string;
-  limit: number;
+  limit?: number;
   value: string;
   onChange: (v: string) => void;
   multiline?: boolean;
   rows?: number;
 }) {
   const len = value.length;
-  const over = len > limit;
-  const warn = !over && len > limit * 0.9;
+  const over = limit !== undefined && len > limit;
+  const warn = limit !== undefined && !over && len > limit * 0.9;
   return (
     <div className="space-y-2">
       <div className="flex items-baseline justify-between gap-3">
         <Label>{label}</Label>
-        <span
-          className={cn(
-            "font-mono text-[11px] tabular-nums",
-            over ? "text-destructive" : warn ? "text-amber-600 dark:text-amber-500" : "text-muted-foreground",
-          )}
-        >
-          {len}/{limit}
-        </span>
+        {limit !== undefined ? (
+          <span
+            className={cn(
+              "font-mono text-[11px] tabular-nums",
+              over ? "text-destructive" : warn ? "text-amber-600 dark:text-amber-500" : "text-muted-foreground",
+            )}
+          >
+            {len}/{limit}
+          </span>
+        ) : null}
       </div>
       {multiline ? (
         <Textarea

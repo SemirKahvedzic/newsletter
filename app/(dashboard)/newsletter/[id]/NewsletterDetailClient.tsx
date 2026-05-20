@@ -296,13 +296,13 @@ function NewsletterPreview({
         </div>
       ) : null}
 
-      <div className="p-8">
+      <div className="px-[5px] py-8">
         <FieldBlock label="Intro" badge={commentCounts.get("INTRO")}>
           <p className="whitespace-pre-wrap text-justify text-[16px] leading-relaxed text-foreground">{newsletter.intro}</p>
         </FieldBlock>
 
         {newsletter.introButtonText ? (
-          <div className="mt-4 text-center">
+          <div className="mt-8 text-center">
             {newsletter.introButtonUrl ? (
               <a
                 href={newsletter.introButtonUrl}
@@ -326,18 +326,20 @@ function NewsletterPreview({
           {newsletter.items.map((item, idx) => (
             <div key={item.id} className="space-y-3">
               {item.imageUrl ? (
-                <FieldBlock label="Image" badge={commentCounts.get(`${item.id}:ITEM_IMAGE`)}>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={item.imageUrl} alt="" className="block aspect-[2/1] w-full rounded-md object-cover" />
-                </FieldBlock>
+                <div className="-mx-[5px] pb-3">
+                  <FieldBlock label="Image" badge={commentCounts.get(`${item.id}:ITEM_IMAGE`)}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={item.imageUrl} alt="" className="block aspect-[2/1] w-full object-cover" />
+                  </FieldBlock>
+                </div>
               ) : null}
-              <FieldBlock label="Title" badge={commentCounts.get(`${item.id}:ITEM_TITLE`)} inline>
+              <FieldBlock label="Title" badge={commentCounts.get(`${item.id}:ITEM_TITLE`)}>
                 <h3 className="text-[24px] font-bold leading-snug">{item.title}</h3>
               </FieldBlock>
               <FieldBlock label="Summary" badge={commentCounts.get(`${item.id}:ITEM_SUMMARY`)}>
                 <p className="whitespace-pre-wrap text-justify text-[16px] leading-relaxed text-muted-foreground">{item.summary}</p>
               </FieldBlock>
-              <div className="text-center">
+              <div className="pt-6 text-center">
                 <FieldBlock label="Button" badge={commentCounts.get(`${item.id}:ITEM_BUTTON_TEXT`)} inline>
                   {item.linkUrl ? (
                     <a

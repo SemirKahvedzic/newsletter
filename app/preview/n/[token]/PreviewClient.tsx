@@ -257,13 +257,13 @@ export function PreviewClient({
           </div>
         ) : null}
 
-        <div className="p-8">
+        <div className="px-[5px] py-8">
           <FieldText field="INTRO" itemId={null} className="whitespace-pre-wrap text-justify text-[16px] leading-relaxed">
             {newsletter.intro}
           </FieldText>
 
           {newsletter.introButtonText ? (
-            <div className="group relative mt-4 text-center">
+            <div className="group relative mt-8 text-center">
               {newsletter.introButtonUrl ? (
                 <a
                   href={newsletter.introButtonUrl}
@@ -292,12 +292,14 @@ export function PreviewClient({
             {newsletter.items.map((item, idx) => (
               <div key={item.id} className="space-y-3">
                 {item.imageUrl ? (
-                  <CommentableImage
-                    src={item.imageUrl}
-                    className="block aspect-[2/1] w-full rounded-md object-cover"
-                    alwaysVisible={isTouch}
-                    onComment={() => openImageComment("ITEM_IMAGE", item.id)}
-                  />
+                  <div className="-mx-[5px] pb-3">
+                    <CommentableImage
+                      src={item.imageUrl}
+                      className="block aspect-[2/1] w-full object-cover"
+                      alwaysVisible={isTouch}
+                      onComment={() => openImageComment("ITEM_IMAGE", item.id)}
+                    />
+                  </div>
                 ) : null}
                 <FieldText
                   field="ITEM_TITLE"
@@ -314,7 +316,7 @@ export function PreviewClient({
                 >
                   {item.summary}
                 </FieldText>
-                <div className="group relative text-center">
+                <div className="group relative pt-6 text-center">
                   {item.linkUrl ? (
                     <a
                       href={item.linkUrl}
