@@ -399,6 +399,17 @@ export function SocialClient({ tonePresets, docs, savedPosts }: Props) {
     }
   }
 
+  async function copyShareLink() {
+    if (!editor.postId) return;
+    const url = `${window.location.origin}/share/social/${editor.postId}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      toast.success("Share link copied");
+    } catch {
+      toast.error("Copy failed");
+    }
+  }
+
   function reset() {
     setEditor(EMPTY_EDITOR);
     setSnapshot("");
@@ -473,6 +484,7 @@ export function SocialClient({ tonePresets, docs, savedPosts }: Props) {
               ? downloadTxt(editor.postId, p, editor.sourceTitle)
               : toast.error("Save first to download .txt")
           }
+          onCopyShareLink={copyShareLink}
           onClose={reset}
         />
       ) : (
@@ -764,6 +776,7 @@ function EditorView({
   onRegenerate,
   onCopy,
   onDownload,
+  onCopyShareLink,
   onClose,
 }: {
   editor: EditorState;
@@ -780,6 +793,7 @@ function EditorView({
   onRegenerate: () => void;
   onCopy: (p: Platform) => void;
   onDownload: (p: Platform) => void;
+  onCopyShareLink: () => void;
   onClose: () => void;
 }) {
   const saved = editor.postId !== null;
@@ -827,6 +841,17 @@ function EditorView({
             <Button variant="outline" size="sm" onClick={onSaveChanges} disabled={saving}>
               {saving ? <Loader2 className="mr-2 h-3 w-3 animate-spin" /> : <Save className="mr-2 h-3 w-3" />}
               Save changes
+            </Button>
+          ) : null}
+          {saved ? (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={onCopyShareLink}
+              title="Copy public preview link"
+            >
+              <Share2 className="mr-2 h-3 w-3" />
+              Share
             </Button>
           ) : null}
           <Button variant="ghost" size="icon" onClick={onClose} title="Close editor">
