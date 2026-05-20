@@ -184,7 +184,7 @@ function InstagramCarousel({ images }: { images: Image[] }) {
 
   if (images.length === 0) {
     return (
-      <div className="grid aspect-square w-full place-items-center bg-neutral-100 text-xs text-neutral-400">
+      <div className="grid aspect-[4/5] w-full place-items-center bg-neutral-100 text-xs text-neutral-400">
         Image preview
       </div>
     );
@@ -207,7 +207,7 @@ function InstagramCarousel({ images }: { images: Image[] }) {
       <img
         src={current.url}
         alt=""
-        className="aspect-square w-full bg-black object-cover"
+        className="aspect-[4/5] w-full bg-black object-cover"
         loading="lazy"
       />
       {isMulti ? (
