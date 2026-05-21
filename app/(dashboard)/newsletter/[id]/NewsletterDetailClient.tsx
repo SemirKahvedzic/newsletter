@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Copy, Loader2, RefreshCw, Send, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -83,6 +84,7 @@ type PreviewLink = {
 const POLL_INTERVAL_MS = 15_000;
 
 export function NewsletterDetailClient({ newsletter }: { newsletter: Newsletter }) {
+  const router = useRouter();
   const [comments, setComments] = useState<Comment[]>([]);
   const [links, setLinks] = useState<PreviewLink[]>([]);
   const [loadingComments, setLoadingComments] = useState(true);
@@ -115,7 +117,10 @@ export function NewsletterDetailClient({ newsletter }: { newsletter: Newsletter 
   useEffect(() => {
     fetchComments();
     fetchLinks();
-    const t = setInterval(fetchComments, POLL_INTERVAL_MS);
+    const t = setInterval(() => {
+      fetchComments();
+      fetchLinks();
+    }, POLL_INTERVAL_MS);
     return () => clearInterval(t);
   }, [fetchComments, fetchLinks]);
 
@@ -133,6 +138,11 @@ export function NewsletterDetailClient({ newsletter }: { newsletter: Newsletter 
 
   async function accept(commentId: string, note: string) {
     setBusy(commentId);
+    // Suggested replacements are auto-applied to the newsletter in the DB; the
+    // preview above is rendered from a server prop, so we have to invalidate
+    // the route to see the new text — otherwise the editor thinks "nothing
+    // happened" even though the change landed.
+    const hadSuggestion = comments.find((c) => c.id === commentId)?.suggestedText;
     try {
       const res = await fetch(`/api/newsletters/comments/${commentId}/accept`, {
         method: "POST",
@@ -143,7 +153,8 @@ export function NewsletterDetailClient({ newsletter }: { newsletter: Newsletter 
       if (!res.ok) {
         toast.error(data.error ?? "Could not accept comment");
       } else {
-        toast.success("Comment accepted");
+        toast.success(hadSuggestion ? "Comment accepted & applied to newsletter" : "Comment accepted");
+        if (hadSuggestion) router.refresh();
       }
     } finally {
       setBusy(null);
@@ -164,6 +175,23 @@ export function NewsletterDetailClient({ newsletter }: { newsletter: Newsletter 
         toast.error(data.error ?? "Could not reject comment");
       } else {
         toast.success("Comment rejected");
+      }
+    } finally {
+      setBusy(null);
+      fetchComments();
+    }
+  }
+
+  async function revert(commentId: string) {
+    setBusy(commentId);
+    try {
+      const res = await fetch(`/api/newsletters/comments/${commentId}/revert`, { method: "POST" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toast.error(data.error ?? "Could not revert comment");
+      } else {
+        toast.success("Change reverted — comment reopened");
+        router.refresh();
       }
     } finally {
       setBusy(null);
@@ -207,7 +235,10 @@ export function NewsletterDetailClient({ newsletter }: { newsletter: Newsletter 
               <span>Auto-refresh every 15s</span>
               <button
                 type="button"
-                onClick={() => fetchComments()}
+                onClick={() => {
+                  fetchComments();
+                  fetchLinks();
+                }}
                 className="inline-flex items-center gap-1 hover:text-foreground"
               >
                 <RefreshCw className="h-3 w-3" /> Refresh
@@ -245,6 +276,7 @@ export function NewsletterDetailClient({ newsletter }: { newsletter: Newsletter 
                         readonly
                         busy={busy === c.id}
                         onDelete={() => remove(c.id)}
+                        onRevert={() => revert(c.id)}
                       />
                     ))}
                   </Section>
@@ -499,6 +531,7 @@ function CommentCard({
   onAccept,
   onReject,
   onDelete,
+  onRevert,
 }: {
   comment: Comment;
   newsletter: Newsletter;
@@ -507,6 +540,7 @@ function CommentCard({
   onAccept?: (note: string) => void;
   onReject?: (note: string) => void;
   onDelete?: () => void;
+  onRevert?: () => void;
 }) {
   const [note, setNote] = useState("");
   const author = comment.author?.name ?? comment.author?.email ?? comment.guestName ?? "Guest";
@@ -556,6 +590,24 @@ function CommentCard({
             {comment.resolvedBy?.name ?? comment.resolvedBy?.email ?? "—"} · {formatDate(comment.resolvedAt)}
             {comment.resolutionNote ? ` — “${truncate(comment.resolutionNote, 120)}”` : ""}
           </p>
+        ) : null}
+
+        {onRevert && comment.status === "ACCEPTED" && comment.suggestedText ? (
+          <div className="border-t pt-3">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={onRevert}
+              disabled={busy}
+              className="w-full"
+            >
+              {busy ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : null}
+              Revert change
+            </Button>
+            <p className="mt-1 text-[10px] text-muted-foreground">
+              Restores the previous text and reopens this comment. Only works if the field hasn&apos;t been edited since.
+            </p>
+          </div>
         ) : null}
 
         {!readonly && comment.status === "OPEN" && onAccept && onReject ? (
@@ -695,13 +747,22 @@ function PreviewLinksPanel({
     }
   }
 
-  async function revoke(id: string) {
+  async function deleteLink(id: string, commentCount: number) {
+    const detail =
+      commentCount > 0
+        ? `This will also delete ${commentCount} comment${commentCount === 1 ? "" : "s"} that came in through this link. This cannot be undone.`
+        : "This cannot be undone.";
+    if (!window.confirm(`Delete this preview link?\n\n${detail}`)) return;
     setRevokingId(id);
     try {
       const res = await fetch(`/api/newsletters/preview-links/${id}`, { method: "DELETE" });
-      if (!res.ok) toast.error("Could not revoke link");
+      if (!res.ok) toast.error("Could not delete link");
       else {
-        toast.success("Link revoked");
+        toast.success(
+          commentCount > 0
+            ? `Link and ${commentCount} comment${commentCount === 1 ? "" : "s"} deleted`
+            : "Link deleted",
+        );
         onChange();
       }
     } finally {
@@ -760,9 +821,7 @@ function PreviewLinksPanel({
         <ul className="space-y-2">
           {links.map((link) => {
             const url = previewUrlFor(link.token);
-            const isRevoked = !!link.revokedAt;
             const isExpired = !!link.expiresAt && new Date(link.expiresAt) < new Date();
-            const inactive = isRevoked || isExpired;
             return (
               <li key={link.id} className="rounded-md border p-3 text-sm">
                 <div className="flex items-start justify-between gap-2">
@@ -771,21 +830,18 @@ function PreviewLinksPanel({
                     <p className="text-xs text-muted-foreground">
                       {link._count.comments} comment{link._count.comments === 1 ? "" : "s"} ·
                       {" "}created {formatDate(link.createdAt)}
-                      {link.expiresAt ? ` · expires ${formatDate(link.expiresAt)}` : ""}
-                      {isRevoked ? " · revoked" : ""}
+                      {link.expiresAt ? ` · ${isExpired ? "expired" : "expires"} ${formatDate(link.expiresAt)}` : ""}
                     </p>
                   </div>
-                  {!isRevoked ? (
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => revoke(link.id)}
-                      disabled={revokingId === link.id}
-                      title="Revoke link"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </Button>
-                  ) : null}
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => deleteLink(link.id, link._count.comments)}
+                    disabled={revokingId === link.id}
+                    title="Delete link and its comments"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </Button>
                 </div>
                 <div className="mt-2 flex items-center gap-1">
                   <Input value={url} readOnly className="h-8 text-xs" />
@@ -793,7 +849,7 @@ function PreviewLinksPanel({
                     variant="outline"
                     size="icon"
                     onClick={() => copy(url)}
-                    disabled={inactive}
+                    disabled={isExpired}
                     title="Copy URL"
                   >
                     <Copy className="h-3.5 w-3.5" />

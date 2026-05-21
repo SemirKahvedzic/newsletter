@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { ImageIcon, Loader2, MessageSquarePlus, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Check, ImageIcon, Loader2, MessageSquarePlus, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -54,8 +54,25 @@ type Anchor = {
   contextAfter: string;
 };
 
+type CommentStatus = "OPEN" | "ACCEPTED" | "REJECTED" | "STALE";
+
+type LinkComment = {
+  id: string;
+  itemId: string | null;
+  field: CommentField;
+  selectedText: string;
+  body: string;
+  suggestedText: string | null;
+  status: CommentStatus;
+  guestName: string | null;
+  resolutionNote: string | null;
+  resolvedAt: string | null;
+  createdAt: string;
+};
+
 const CONTEXT_LEN = 30;
 const STORAGE_NAME_KEY = "preview:guestName";
+const COMMENTS_POLL_MS = 15_000;
 
 export function PreviewClient({
   token,
@@ -70,8 +87,33 @@ export function PreviewClient({
   const [popupPosition, setPopupPosition] = useState<{ top: number; left: number } | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [isTouch, setIsTouch] = useState(false);
+  const [comments, setComments] = useState<LinkComment[]>([]);
+  const [commentsLoaded, setCommentsLoaded] = useState(false);
 
   const articleRef = useRef<HTMLDivElement>(null);
+
+  const fetchComments = useCallback(async () => {
+    try {
+      const res = await fetch(
+        `/api/newsletters/preview-links/by-token/${encodeURIComponent(token)}/comments`,
+        { cache: "no-store" },
+      );
+      if (!res.ok) return;
+      const data = await res.json();
+      setComments(Array.isArray(data.comments) ? data.comments : []);
+    } catch {
+      // Silent: this is a periodic background refresh; transient failures shouldn't
+      // surface as toasts because they'd flap during connectivity blips.
+    } finally {
+      setCommentsLoaded(true);
+    }
+  }, [token]);
+
+  useEffect(() => {
+    fetchComments();
+    const id = setInterval(fetchComments, COMMENTS_POLL_MS);
+    return () => clearInterval(id);
+  }, [fetchComments]);
 
   // Detect touch / no-hover devices. On these, the native text-selection
   // toolbar covers our floating "Comment" popup, so we switch to a tap-based
@@ -368,6 +410,12 @@ export function PreviewClient({
         </button>
       ) : null}
 
+      <CommentsList
+        newsletter={newsletter}
+        comments={comments}
+        loaded={commentsLoaded}
+      />
+
       {dialogOpen && anchor ? (
         <CommentDialog
           newsletterId={newsletter.id}
@@ -378,6 +426,7 @@ export function PreviewClient({
             setDialogOpen(false);
             setAnchor(null);
           }}
+          onSubmitted={fetchComments}
         />
       ) : null}
     </div>
@@ -550,6 +599,156 @@ function FeaturedBlock({ featured }: { featured: Newsletter["featured"] }) {
   );
 }
 
+function CommentsList({
+  newsletter,
+  comments,
+  loaded,
+}: {
+  newsletter: Newsletter;
+  comments: LinkComment[];
+  loaded: boolean;
+}) {
+  const itemOrderById = useMemo(() => {
+    const m = new Map<string, number>();
+    newsletter.items.forEach((it, idx) => m.set(it.id, idx + 1));
+    return m;
+  }, [newsletter.items]);
+
+  const open = comments.filter((c) => c.status === "OPEN");
+  const resolved = comments.filter((c) => c.status !== "OPEN");
+
+  if (!loaded && comments.length === 0) return null;
+
+  return (
+    <section className="mt-8">
+      <header className="mb-3 flex items-baseline justify-between gap-3">
+        <h2 className="font-display text-lg">Comments on this link</h2>
+        <span className="text-xs text-muted-foreground">
+          {comments.length === 0
+            ? "None yet"
+            : `${comments.length} · ${open.length} open`}
+        </span>
+      </header>
+
+      {comments.length === 0 ? (
+        <p className="rounded-md border border-dashed bg-card p-4 text-sm text-muted-foreground">
+          No comments yet. Anything you or other reviewers leave through this link will appear here, and stay visible until the editor revokes the link.
+        </p>
+      ) : (
+        <div className="space-y-3">
+          {open.length > 0 ? (
+            <CommentsSection
+              title="Open"
+              items={open}
+              itemOrderById={itemOrderById}
+            />
+          ) : null}
+          {resolved.length > 0 ? (
+            <CommentsSection
+              title="Resolved"
+              items={resolved}
+              itemOrderById={itemOrderById}
+            />
+          ) : null}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function CommentsSection({
+  title,
+  items,
+  itemOrderById,
+}: {
+  title: string;
+  items: LinkComment[];
+  itemOrderById: Map<string, number>;
+}) {
+  return (
+    <div className="space-y-2">
+      <h3 className="text-[11px] uppercase tracking-wider text-muted-foreground">{title}</h3>
+      <ul className="space-y-2">
+        {items.map((c) => (
+          <li key={c.id} className="rounded-md border bg-card p-3 text-sm shadow-sm">
+            <div className="mb-1 flex items-center justify-between gap-2">
+              <span className="truncate text-xs font-medium">
+                {c.guestName?.trim() || "Reviewer"}
+              </span>
+              <CommentStatusPill status={c.status} />
+            </div>
+            <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
+              {commentFieldLabel(c.field, c.itemId ? itemOrderById.get(c.itemId) ?? null : null)}
+            </p>
+            {c.field === "HERO_IMAGE" || c.field === "ITEM_IMAGE" ? (
+              <p className="mt-2 inline-flex items-center gap-1.5 text-xs italic text-muted-foreground">
+                <ImageIcon className="h-3.5 w-3.5" /> Comment on image
+              </p>
+            ) : c.selectedText ? (
+              <blockquote className="mt-2 border-l-2 border-stone-300 pl-3 text-xs italic text-muted-foreground">
+                “{c.selectedText}”
+              </blockquote>
+            ) : null}
+            <p className="mt-2 whitespace-pre-wrap text-sm">{c.body}</p>
+            {c.suggestedText ? (
+              <div className="mt-2">
+                <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Suggested</p>
+                <blockquote className="mt-1 border-l-2 border-emerald-400 pl-3 text-sm text-emerald-900 dark:text-emerald-200">
+                  {c.suggestedText}
+                </blockquote>
+              </div>
+            ) : null}
+            {c.resolvedAt ? (
+              <p className="mt-2 inline-flex items-center gap-1 text-[11px] text-muted-foreground">
+                {c.status === "ACCEPTED" ? <Check className="h-3 w-3 text-emerald-600" /> : null}
+                {c.status === "ACCEPTED"
+                  ? "Applied to the newsletter"
+                  : c.status === "REJECTED"
+                    ? "Declined by the editor"
+                    : "No longer applicable"}
+                {c.resolutionNote ? ` — “${c.resolutionNote}”` : ""}
+              </p>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function CommentStatusPill({ status }: { status: CommentStatus }) {
+  const styles: Record<CommentStatus, string> = {
+    OPEN: "bg-amber-100 text-amber-900",
+    ACCEPTED: "bg-emerald-100 text-emerald-900",
+    REJECTED: "bg-rose-100 text-rose-900",
+    STALE: "bg-stone-200 text-stone-700",
+  };
+  return (
+    <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider", styles[status])}>
+      {status === "OPEN" ? "Pending" : status === "ACCEPTED" ? "Applied" : status === "REJECTED" ? "Declined" : "Stale"}
+    </span>
+  );
+}
+
+function commentFieldLabel(field: CommentField, itemNumber: number | null): string {
+  switch (field) {
+    case "INTRO":
+      return "Intro";
+    case "INTRO_BUTTON_TEXT":
+      return "Intro · Button";
+    case "ITEM_TITLE":
+      return `Story ${itemNumber ?? "?"} · Title`;
+    case "ITEM_SUMMARY":
+      return `Story ${itemNumber ?? "?"} · Summary`;
+    case "ITEM_BUTTON_TEXT":
+      return `Story ${itemNumber ?? "?"} · Button`;
+    case "HERO_IMAGE":
+      return "Hero image";
+    case "ITEM_IMAGE":
+      return `Story ${itemNumber ?? "?"} · Image`;
+  }
+}
+
 function findFieldElement(node: Node | null): HTMLElement | null {
   let current: Node | null = node;
   while (current) {
@@ -585,12 +784,14 @@ function CommentDialog({
   label,
   anchor,
   onClose,
+  onSubmitted,
 }: {
   newsletterId: string;
   token: string;
   label: string | null;
   anchor: Anchor;
   onClose: () => void;
+  onSubmitted?: () => void;
 }) {
   const [name, setName] = useState(label ?? "");
   const [body, setBody] = useState("");
@@ -639,6 +840,7 @@ function CommentDialog({
       }
       localStorage.setItem(STORAGE_NAME_KEY, name.trim());
       toast.success("Comment sent to the editor for review.");
+      onSubmitted?.();
       onClose();
     } finally {
       setSubmitting(false);

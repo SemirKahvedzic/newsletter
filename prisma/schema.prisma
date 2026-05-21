@@ -443,9 +443,11 @@ model NewsletterComment {
   guestName  String?
   guestEmail String?
 
-  // Which preview link was used (for audit; null = comment from a logged-in admin in dashboard)
+  // Which preview link was used. Comments cascade-delete with the link so
+  // the "delete preview link" action wipes its associated feedback in one go.
+  // null = comment created from a logged-in admin in the dashboard.
   previewLinkId String?
-  previewLink   NewsletterPreviewLink? @relation(fields: [previewLinkId], references: [id], onDelete: SetNull)
+  previewLink   NewsletterPreviewLink? @relation(fields: [previewLinkId], references: [id], onDelete: Cascade)
 
   resolvedById   String?
   resolvedBy     User?     @relation("CommentResolver", fields: [resolvedById], references: [id], onDelete: SetNull)

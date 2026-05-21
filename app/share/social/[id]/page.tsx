@@ -98,7 +98,7 @@ export default async function SharedSocialPostPage({
             {linkedin ? (
               <section className="space-y-3">
                 <div className="flex items-center gap-2 text-neutral-600">
-                  <span className="grid h-7 w-7 place-items-center rounded-md bg-[#0a66c2] text-white">
+                  <span className="grid h-7 w-7 place-items-center rounded-lg bg-[#0a66c2] text-white">
                     <Linkedin className="h-4 w-4" strokeWidth={2} />
                   </span>
                   <p className="text-xs font-semibold uppercase tracking-wider text-neutral-500">
@@ -112,7 +112,7 @@ export default async function SharedSocialPostPage({
             {instagram ? (
               <section className="space-y-3">
                 <div className="flex items-center gap-2 text-neutral-600">
-                  <span className="grid h-7 w-7 place-items-center rounded-md bg-gradient-to-tr from-[#f58529] via-[#dd2a7b] to-[#8134af] text-white">
+                  <span className="grid h-7 w-7 place-items-center rounded-lg bg-gradient-to-tr from-[#f58529] via-[#dd2a7b] to-[#8134af] text-white">
                     <Instagram className="h-4 w-4" strokeWidth={2} />
                   </span>
                   <p className="text-xs font-semibold uppercase tracking-wider text-neutral-500">
@@ -126,7 +126,7 @@ export default async function SharedSocialPostPage({
             {facebook ? (
               <section className="space-y-3">
                 <div className="flex items-center gap-2 text-neutral-600">
-                  <span className="grid h-7 w-7 place-items-center rounded-md bg-[#1877f2] text-white">
+                  <span className="grid h-7 w-7 place-items-center rounded-lg bg-[#1877f2] text-white">
                     <Facebook className="h-4 w-4" strokeWidth={2} />
                   </span>
                   <p className="text-xs font-semibold uppercase tracking-wider text-neutral-500">

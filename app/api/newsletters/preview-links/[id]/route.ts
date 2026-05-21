@@ -18,9 +18,9 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
       select: {
         id: true,
         newsletterId: true,
-        revokedAt: true,
         label: true,
         newsletter: { select: { title: true } },
+        _count: { select: { comments: true } },
       },
     });
     if (!link) return NextResponse.json({ error: "Not found" }, { status: 404 });
@@ -28,20 +28,22 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
     const access = await canManageNewsletter(link.newsletterId, session.user.id, session.user.role);
     if (!access.ok) return NextResponse.json({ error: access.reason }, { status: access.reason === "not_found" ? 404 : 403 });
 
-    if (!link.revokedAt) {
-      await db.newsletterPreviewLink.update({
-        where: { id },
-        data: { revokedAt: new Date() },
-      });
-      void logActivity({
-        actorId: session.user.id,
-        action: "REVOKED",
-        entity: "PREVIEW_LINK",
-        entityId: id,
-        entityLabel: `${link.newsletter.title}${link.label ? ` — ${link.label}` : ""}`,
-        metadata: { newsletterId: link.newsletterId },
-      });
-    }
+    // Hard delete the link. Associated comments cascade away via the FK,
+    // which is the contract the editor expects: "delete the link, the
+    // feedback that came in through it goes with it."
+    await db.newsletterPreviewLink.delete({ where: { id } });
+
+    void logActivity({
+      actorId: session.user.id,
+      action: "DELETED",
+      entity: "PREVIEW_LINK",
+      entityId: id,
+      entityLabel: `${link.newsletter.title}${link.label ? ` — ${link.label}` : ""}`,
+      metadata: {
+        newsletterId: link.newsletterId,
+        commentsDeleted: link._count.comments,
+      },
+    });
 
     return new NextResponse(null, { status: 204 });
   } catch (err) {

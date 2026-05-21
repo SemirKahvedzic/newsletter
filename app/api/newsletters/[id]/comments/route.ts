@@ -58,29 +58,36 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       return NextResponse.json({ error: "Item does not belong to this newsletter" }, { status: 400 });
     }
 
-    // Caller identifies in one of two ways:
-    //   1) Logged-in session — authorId is set
-    //   2) Valid previewToken + guestName — guest comment
+    // Identity + provenance are independent:
+    //   - authorId is set if a session is present
+    //   - previewLinkId is set whenever a valid previewToken accompanies the
+    //     request, even for signed-in admins testing their own preview link
+    //     (otherwise link comment counts always show 0 for admin-authored
+    //     comments)
+    // At least one of session or previewToken must be supplied.
     const session = await auth();
     let authorId: string | null = null;
     let previewLinkId: string | null = null;
     let commenterName = "";
 
-    if (session?.user) {
-      authorId = session.user.id;
-      commenterName = session.user.name ?? session.user.email;
-    } else {
-      if (!input.previewToken || !input.guestName) {
-        return NextResponse.json(
-          { error: "Sign in or provide previewToken and guestName" },
-          { status: 401 },
-        );
-      }
+    if (input.previewToken) {
       const resolved = await resolvePreviewToken(input.previewToken);
       if (!resolved.ok || resolved.link.newsletterId !== newsletterId) {
         return NextResponse.json({ error: "Invalid preview link" }, { status: 401 });
       }
       previewLinkId = resolved.link.id;
+    }
+
+    if (session?.user) {
+      authorId = session.user.id;
+      commenterName = session.user.name ?? session.user.email;
+    } else {
+      if (!previewLinkId || !input.guestName) {
+        return NextResponse.json(
+          { error: "Sign in or provide previewToken and guestName" },
+          { status: 401 },
+        );
+      }
       commenterName = input.guestName;
     }
 
