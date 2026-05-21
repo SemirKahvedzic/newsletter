@@ -19,19 +19,28 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
         id: true,
         newsletterId: true,
         label: true,
+        deletedAt: true,
         newsletter: { select: { title: true } },
-        _count: { select: { comments: true } },
+        _count: { select: { comments: { where: { deletedAt: null } } } },
       },
     });
-    if (!link) return NextResponse.json({ error: "Not found" }, { status: 404 });
+    if (!link || link.deletedAt) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
     const access = await canManageNewsletter(link.newsletterId, session.user.id, session.user.role);
     if (!access.ok) return NextResponse.json({ error: access.reason }, { status: access.reason === "not_found" ? 404 : 403 });
 
-    // Hard delete the link. Associated comments cascade away via the FK,
-    // which is the contract the editor expects: "delete the link, the
-    // feedback that came in through it goes with it."
-    await db.newsletterPreviewLink.delete({ where: { id } });
+    // Soft delete. We stamp the link and any still-live comments under it with
+    // the SAME timestamp inside one transaction. Restore later finds the
+    // comments via that timestamp + linkId, so a comment that was deleted on
+    // its own earlier (different deletedAt) won't be revived accidentally.
+    const now = new Date();
+    await db.$transaction([
+      db.newsletterPreviewLink.update({ where: { id }, data: { deletedAt: now } }),
+      db.newsletterComment.updateMany({
+        where: { previewLinkId: id, deletedAt: null },
+        data: { deletedAt: now },
+      }),
+    ]);
 
     void logActivity({
       actorId: session.user.id,
@@ -42,6 +51,7 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
       metadata: {
         newsletterId: link.newsletterId,
         commentsDeleted: link._count.comments,
+        deletedAt: now.toISOString(),
       },
     });
 

@@ -75,7 +75,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   if (!access.ok) return NextResponse.json({ error: access.reason }, { status: access.reason === "not_found" ? 404 : 403 });
 
   const links = await db.newsletterPreviewLink.findMany({
-    where: { newsletterId },
+    where: { newsletterId, deletedAt: null },
     orderBy: { createdAt: "desc" },
     select: {
       id: true,
@@ -85,7 +85,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
       revokedAt: true,
       createdAt: true,
       createdBy: { select: { name: true, email: true } },
-      _count: { select: { comments: true } },
+      _count: { select: { comments: { where: { deletedAt: null } } } },
     },
   });
 

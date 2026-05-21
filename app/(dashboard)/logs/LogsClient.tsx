@@ -1,12 +1,15 @@
 "use client";
 
+import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { ActivityAction, ActivityEntity, Role } from "@prisma/client";
 import { formatDistanceToNowStrict } from "date-fns";
-import { FileText, Link2, Mail, MessageSquare, Share2 } from "lucide-react";
+import { FileText, Link2, Loader2, Mail, MessageSquare, RotateCcw, Share2 } from "lucide-react";
+import { toast } from "sonner";
 import { Card, CardContent } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 
 export type LogRow = {
   id: string;
@@ -19,6 +22,7 @@ export type LogRow = {
   actorRole: Role | null;
   guestName: string | null;
   metadata: Record<string, unknown> | null;
+  restorable: boolean;
 };
 
 const ENTITY_LABELS: Record<ActivityEntity, string> = {
@@ -124,7 +128,7 @@ export function LogsClient({
         <Card>
           <CardContent className="divide-y p-0">
             {rows.map((r) => (
-              <LogRowItem key={r.id} row={r} />
+              <LogRowItem key={r.id} row={r} onRestored={() => router.refresh()} />
             ))}
           </CardContent>
         </Card>
@@ -133,7 +137,8 @@ export function LogsClient({
   );
 }
 
-function LogRowItem({ row }: { row: LogRow }) {
+function LogRowItem({ row, onRestored }: { row: LogRow; onRestored: () => void }) {
+  const [restoring, setRestoring] = useState(false);
   const actor = row.actorName
     ? row.actorName
     : row.guestName
@@ -143,6 +148,34 @@ function LogRowItem({ row }: { row: LogRow }) {
   const Icon = ENTITY_ICON[row.entity];
   const fullDate = formatFullDate(row.createdAt);
   const relativeTime = formatRelative(row.createdAt);
+
+  async function restore() {
+    const url =
+      row.entity === "PREVIEW_LINK"
+        ? `/api/newsletters/preview-links/${row.entityId}/restore`
+        : row.entity === "NEWSLETTER_COMMENT"
+          ? `/api/newsletters/comments/${row.entityId}/restore`
+          : null;
+    if (!url) return;
+    setRestoring(true);
+    try {
+      const res = await fetch(url, { method: "POST" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toast.error(data.error ?? "Could not restore");
+        return;
+      }
+      const commentsRestored = typeof data.commentsRestored === "number" ? data.commentsRestored : 0;
+      if (row.entity === "PREVIEW_LINK" && commentsRestored > 0) {
+        toast.success(`Restored link and ${commentsRestored} comment${commentsRestored === 1 ? "" : "s"}`);
+      } else {
+        toast.success("Restored");
+      }
+      onRestored();
+    } finally {
+      setRestoring(false);
+    }
+  }
 
   return (
     <div className="flex items-start gap-3 px-3 py-3 sm:px-4">
@@ -174,6 +207,23 @@ function LogRowItem({ row }: { row: LogRow }) {
           </p>
         ) : null}
       </div>
+      {row.restorable ? (
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={restore}
+          disabled={restoring}
+          className="shrink-0 self-start"
+          title="Restore this item"
+        >
+          {restoring ? (
+            <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+          ) : (
+            <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+          )}
+          Restore
+        </Button>
+      ) : null}
     </div>
   );
 }

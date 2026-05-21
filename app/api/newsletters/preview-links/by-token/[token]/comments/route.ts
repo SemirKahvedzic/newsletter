@@ -16,7 +16,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ tok
     }
 
     const comments = await db.newsletterComment.findMany({
-      where: { previewLinkId: resolved.link.id },
+      where: { previewLinkId: resolved.link.id, deletedAt: null },
       orderBy: { createdAt: "desc" },
       select: {
         id: true,

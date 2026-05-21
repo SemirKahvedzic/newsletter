@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
+import { randomBytes } from "node:crypto";
 import { db } from "@/lib/db";
 import { auth } from "@/lib/auth";
 import { badRequest, serverError } from "@/lib/api";
@@ -91,6 +92,15 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       commenterName = input.guestName;
     }
 
+    // Issue an edit token whenever the comment came in through a preview link —
+    // including admin sessions that happen to be browsing the same preview URL.
+    // The preview UI relies on the token for its Edit affordance; if we omitted
+    // it for signed-in users, admins testing their own link couldn't edit
+    // their own typos through that surface. Dashboard-originated comments
+    // (no previewLinkId) still skip the token since admins edit via session
+    // there.
+    const editToken = previewLinkId ? randomBytes(24).toString("base64url") : null;
+
     const comment = await db.newsletterComment.create({
       data: {
         newsletterId,
@@ -107,6 +117,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         guestName: authorId ? null : input.guestName,
         guestEmail: authorId ? null : (input.guestEmail ?? null),
         previewLinkId,
+        editToken,
       },
       select: {
         id: true,
@@ -150,7 +161,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       // sendEmail already logs; swallow to avoid unhandled rejection
     });
 
-    return NextResponse.json({ comment }, { status: 201 });
+    // editToken goes back to the client once (and only here) so it can be
+    // stashed in localStorage for later edits.
+    return NextResponse.json({ comment, editToken }, { status: 201 });
   } catch (err) {
     if (err instanceof z.ZodError) return badRequest(err);
     return serverError(err);
@@ -169,7 +182,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   }
 
   const comments = await db.newsletterComment.findMany({
-    where: { newsletterId },
+    where: { newsletterId, deletedAt: null },
     orderBy: { createdAt: "desc" },
     select: {
       id: true,

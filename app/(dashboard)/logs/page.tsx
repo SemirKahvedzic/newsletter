@@ -40,18 +40,60 @@ export default async function LogsPage({
     },
   });
 
-  const rows: LogRow[] = events.map((e) => ({
-    id: e.id,
-    createdAt: e.createdAt.toISOString(),
-    action: e.action,
-    entity: e.entity,
-    entityId: e.entityId,
-    entityLabel: e.entityLabel,
-    actorName: e.actor ? (e.actor.name ?? e.actor.email) : null,
-    actorRole: e.actor?.role ?? null,
-    guestName: e.guestName,
-    metadata: e.metadata as Record<string, unknown> | null,
-  }));
+  // For DELETED rows, check whether the soft-deleted record still exists and
+  // can be brought back. Bulk-fetch by entity type to keep this O(2) queries
+  // regardless of how many delete events are in the page.
+  const deletedLinkIds = events
+    .filter((e) => e.action === "DELETED" && e.entity === "PREVIEW_LINK")
+    .map((e) => e.entityId);
+  const deletedCommentIds = events
+    .filter((e) => e.action === "DELETED" && e.entity === "NEWSLETTER_COMMENT")
+    .map((e) => e.entityId);
+
+  const [restorableLinks, restorableComments] = await Promise.all([
+    deletedLinkIds.length > 0
+      ? db.newsletterPreviewLink.findMany({
+          where: { id: { in: deletedLinkIds }, deletedAt: { not: null } },
+          select: { id: true },
+        })
+      : Promise.resolve([] as { id: string }[]),
+    deletedCommentIds.length > 0
+      ? db.newsletterComment.findMany({
+          where: { id: { in: deletedCommentIds }, deletedAt: { not: null } },
+          select: {
+            id: true,
+            // Block restoring an orphan comment whose parent link is still
+            // soft-deleted — admin must restore the link first.
+            previewLink: { select: { deletedAt: true } },
+          },
+        })
+      : Promise.resolve([] as { id: string; previewLink: { deletedAt: Date | null } | null }[]),
+  ]);
+
+  const restorableLinkIds = new Set(restorableLinks.map((l) => l.id));
+  const restorableCommentIds = new Set(
+    restorableComments.filter((c) => !c.previewLink?.deletedAt).map((c) => c.id),
+  );
+
+  const rows: LogRow[] = events.map((e) => {
+    const restorable =
+      e.action === "DELETED" &&
+      ((e.entity === "PREVIEW_LINK" && restorableLinkIds.has(e.entityId)) ||
+        (e.entity === "NEWSLETTER_COMMENT" && restorableCommentIds.has(e.entityId)));
+    return {
+      id: e.id,
+      createdAt: e.createdAt.toISOString(),
+      action: e.action,
+      entity: e.entity,
+      entityId: e.entityId,
+      entityLabel: e.entityLabel,
+      actorName: e.actor ? (e.actor.name ?? e.actor.email) : null,
+      actorRole: e.actor?.role ?? null,
+      guestName: e.guestName,
+      metadata: e.metadata as Record<string, unknown> | null,
+      restorable,
+    };
+  });
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">

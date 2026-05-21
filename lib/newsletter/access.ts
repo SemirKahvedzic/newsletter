@@ -34,9 +34,13 @@ export async function resolvePreviewToken(token: string) {
       label: true,
       expiresAt: true,
       revokedAt: true,
+      deletedAt: true,
     },
   });
   if (!link) return { ok: false as const, reason: "invalid" as const };
+  // Soft-deleted links are indistinguishable from missing for callers — same
+  // 404 surface to anyone holding the token.
+  if (link.deletedAt) return { ok: false as const, reason: "invalid" as const };
   if (link.revokedAt) return { ok: false as const, reason: "revoked" as const };
   if (link.expiresAt && link.expiresAt < new Date()) return { ok: false as const, reason: "expired" as const };
   return { ok: true as const, link };

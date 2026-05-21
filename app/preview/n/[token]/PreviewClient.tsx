@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Check, ImageIcon, Loader2, MessageSquarePlus, X } from "lucide-react";
+import { Check, ImageIcon, Loader2, MessageSquarePlus, Pencil, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -72,7 +72,15 @@ type LinkComment = {
 
 const CONTEXT_LEN = 30;
 const STORAGE_NAME_KEY = "preview:guestName";
+const STORAGE_EDIT_TOKENS_KEY = "preview:editTokens";
 const COMMENTS_POLL_MS = 15_000;
+
+type EditingState = {
+  commentId: string;
+  editToken: string;
+  initialBody: string;
+  initialSuggestion: string;
+};
 
 export function PreviewClient({
   token,
@@ -86,11 +94,81 @@ export function PreviewClient({
   const [anchor, setAnchor] = useState<Anchor | null>(null);
   const [popupPosition, setPopupPosition] = useState<{ top: number; left: number } | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [editing, setEditing] = useState<EditingState | null>(null);
   const [isTouch, setIsTouch] = useState(false);
   const [comments, setComments] = useState<LinkComment[]>([]);
   const [commentsLoaded, setCommentsLoaded] = useState(false);
+  // Tokens issued by the server when each guest comment was created. Persisted
+  // in localStorage so a reviewer can keep editing across page reloads, scoped
+  // to this browser only — there is no way to recover them server-side.
+  const [editTokens, setEditTokens] = useState<Record<string, string>>({});
 
   const articleRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      const raw = localStorage.getItem(STORAGE_EDIT_TOKENS_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object") setEditTokens(parsed as Record<string, string>);
+      }
+    } catch {
+      // Corrupt JSON in localStorage shouldn't break the whole preview —
+      // fall back to "no tokens known," same as a fresh browser.
+    }
+  }, []);
+
+  const rememberEditToken = useCallback((commentId: string, token: string) => {
+    setEditTokens((prev) => {
+      const next = { ...prev, [commentId]: token };
+      try {
+        localStorage.setItem(STORAGE_EDIT_TOKENS_KEY, JSON.stringify(next));
+      } catch {
+        // Storage may be full or blocked (private mode); the in-memory copy
+        // keeps editing working for this session at least.
+      }
+      return next;
+    });
+  }, []);
+
+  // Group comments by their anchor (field + itemId) so we can drop each one
+  // right under the section it talks about. Open comments float to the top of
+  // each bucket since they're the actionable ones.
+  const commentsByAnchor = useMemo(() => {
+    const m = new Map<string, LinkComment[]>();
+    for (const c of comments) {
+      const key = `${c.field}:${c.itemId ?? "_"}`;
+      const list = m.get(key);
+      if (list) list.push(c);
+      else m.set(key, [c]);
+    }
+    for (const arr of m.values()) {
+      arr.sort((a, b) => {
+        if (a.status === "OPEN" && b.status !== "OPEN") return -1;
+        if (a.status !== "OPEN" && b.status === "OPEN") return 1;
+        return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+      });
+    }
+    return m;
+  }, [comments]);
+
+  function commentsFor(field: CommentField, itemId: string | null): LinkComment[] {
+    return commentsByAnchor.get(`${field}:${itemId ?? "_"}`) ?? [];
+  }
+
+  const openCount = comments.filter((c) => c.status === "OPEN").length;
+
+  // Closure helper so the 7 anchor sites below stay short. Edit handler is the
+  // same for every card; only the items list varies.
+  const renderInline = (field: CommentField, itemId: string | null, className?: string) => (
+    <InlineComments
+      items={commentsFor(field, itemId)}
+      editTokens={editTokens}
+      onEdit={openEdit}
+      className={className}
+    />
+  );
 
   const fetchComments = useCallback(async () => {
     try {
@@ -219,6 +297,26 @@ export function PreviewClient({
     setDialogOpen(true);
   }
 
+  function openEdit(comment: LinkComment) {
+    const editToken = editTokens[comment.id];
+    if (!editToken) return;
+    setAnchor({
+      field: comment.field,
+      itemId: comment.itemId,
+      selectedText: comment.selectedText,
+      contextBefore: "",
+      contextAfter: "",
+    });
+    setEditing({
+      commentId: comment.id,
+      editToken,
+      initialBody: comment.body,
+      initialSuggestion: comment.suggestedText ?? "",
+    });
+    setPopupPosition(null);
+    setDialogOpen(true);
+  }
+
   // Tap handler for touch devices: any tap inside a data-field element opens
   // the comment dialog with the whole section as context.
   function handleFieldTap(e: React.MouseEvent<HTMLElement>) {
@@ -256,7 +354,7 @@ export function PreviewClient({
         ) : null}
       </header>
 
-      <p className="mb-6 text-xs text-muted-foreground">
+      <p className="mb-3 text-xs text-muted-foreground">
         {isTouch ? (
           <>
             <strong>Tap any section</strong> (intro, title, summary, button) to leave a comment, or use the{" "}
@@ -269,6 +367,14 @@ export function PreviewClient({
           </>
         )}
       </p>
+
+      {commentsLoaded && comments.length > 0 ? (
+        <p className="mb-6 text-[11px] text-muted-foreground">
+          {comments.length} comment{comments.length === 1 ? "" : "s"} on this link
+          {openCount > 0 ? ` · ${openCount} awaiting the editor` : " · all resolved"}.
+          They appear under the section they reference and stay until the editor revokes the link.
+        </p>
+      ) : null}
 
       <article
         ref={articleRef}
@@ -285,12 +391,15 @@ export function PreviewClient({
         />
 
         {newsletter.heroImageUrl ? (
-          <CommentableImage
-            src={newsletter.heroImageUrl}
-            className="block aspect-[2/1] w-full object-cover"
-            alwaysVisible={isTouch}
-            onComment={() => openImageComment("HERO_IMAGE", null)}
-          />
+          <>
+            <CommentableImage
+              src={newsletter.heroImageUrl}
+              className="block aspect-[2/1] w-full object-cover"
+              alwaysVisible={isTouch}
+              onComment={() => openImageComment("HERO_IMAGE", null)}
+            />
+            {renderInline("HERO_IMAGE", null, "px-[5px] pt-4")}
+          </>
         ) : newsletter.subtitle ? (
           <div className="px-8 pt-8">
             <span className="inline-block bg-foreground px-3 py-1 text-[10px] uppercase tracking-[0.2em] text-background">
@@ -303,29 +412,33 @@ export function PreviewClient({
           <FieldText field="INTRO" itemId={null} className="whitespace-pre-wrap text-justify text-[16px] leading-relaxed">
             {newsletter.intro}
           </FieldText>
+          {renderInline("INTRO", null, "mt-3")}
 
           {newsletter.introButtonText ? (
-            <div className="group relative mt-8 text-center">
-              {newsletter.introButtonUrl ? (
-                <a
-                  href={newsletter.introButtonUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-block rounded-md bg-foreground px-5 py-3 text-xs font-bold uppercase tracking-[0.12em] text-background"
-                >
-                  {newsletter.introButtonText}
-                </a>
-              ) : (
-                <span className="inline-block rounded-md bg-foreground px-5 py-3 text-xs font-bold uppercase tracking-[0.12em] text-background">
-                  {newsletter.introButtonText}
-                </span>
-              )}
-              <ButtonCommentTrigger
-                className="absolute right-0 top-1/2 -translate-y-1/2"
-                alwaysVisible={isTouch}
-                onClick={() => openButtonComment("INTRO_BUTTON_TEXT", null, newsletter.introButtonText!)}
-              />
-            </div>
+            <>
+              <div className="group relative mt-8 text-center">
+                {newsletter.introButtonUrl ? (
+                  <a
+                    href={newsletter.introButtonUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-block rounded-md bg-foreground px-5 py-3 text-xs font-bold uppercase tracking-[0.12em] text-background"
+                  >
+                    {newsletter.introButtonText}
+                  </a>
+                ) : (
+                  <span className="inline-block rounded-md bg-foreground px-5 py-3 text-xs font-bold uppercase tracking-[0.12em] text-background">
+                    {newsletter.introButtonText}
+                  </span>
+                )}
+                <ButtonCommentTrigger
+                  className="absolute right-0 top-1/2 -translate-y-1/2"
+                  alwaysVisible={isTouch}
+                  onClick={() => openButtonComment("INTRO_BUTTON_TEXT", null, newsletter.introButtonText!)}
+                />
+              </div>
+              {renderInline("INTRO_BUTTON_TEXT", null, "mt-3")}
+            </>
           ) : null}
 
           <hr className="my-8 border-border" />
@@ -334,14 +447,17 @@ export function PreviewClient({
             {newsletter.items.map((item, idx) => (
               <div key={item.id} className="space-y-3">
                 {item.imageUrl ? (
-                  <div className="-mx-[5px] pb-3">
-                    <CommentableImage
-                      src={item.imageUrl}
-                      className="block aspect-[2/1] w-full object-cover"
-                      alwaysVisible={isTouch}
-                      onComment={() => openImageComment("ITEM_IMAGE", item.id)}
-                    />
-                  </div>
+                  <>
+                    <div className="-mx-[5px] pb-3">
+                      <CommentableImage
+                        src={item.imageUrl}
+                        className="block aspect-[2/1] w-full object-cover"
+                        alwaysVisible={isTouch}
+                        onComment={() => openImageComment("ITEM_IMAGE", item.id)}
+                      />
+                    </div>
+                    {renderInline("ITEM_IMAGE", item.id)}
+                  </>
                 ) : null}
                 <FieldText
                   field="ITEM_TITLE"
@@ -351,6 +467,7 @@ export function PreviewClient({
                 >
                   {item.title}
                 </FieldText>
+                {renderInline("ITEM_TITLE", item.id)}
                 <FieldText
                   field="ITEM_SUMMARY"
                   itemId={item.id}
@@ -358,6 +475,7 @@ export function PreviewClient({
                 >
                   {item.summary}
                 </FieldText>
+                {renderInline("ITEM_SUMMARY", item.id)}
                 <div className="group relative pt-6 text-center">
                   {item.linkUrl ? (
                     <a
@@ -386,6 +504,7 @@ export function PreviewClient({
                     onClick={() => openButtonComment("ITEM_BUTTON_TEXT", item.id, item.buttonText)}
                   />
                 </div>
+                {renderInline("ITEM_BUTTON_TEXT", item.id, "mt-3")}
               </div>
             ))}
           </div>
@@ -410,23 +529,20 @@ export function PreviewClient({
         </button>
       ) : null}
 
-      <CommentsList
-        newsletter={newsletter}
-        comments={comments}
-        loaded={commentsLoaded}
-      />
-
       {dialogOpen && anchor ? (
         <CommentDialog
           newsletterId={newsletter.id}
           token={token}
           label={label}
           anchor={anchor}
+          editing={editing}
           onClose={() => {
             setDialogOpen(false);
             setAnchor(null);
+            setEditing(null);
           }}
           onSubmitted={fetchComments}
+          onCreated={rememberEditToken}
         />
       ) : null}
     </div>
@@ -599,120 +715,117 @@ function FeaturedBlock({ featured }: { featured: Newsletter["featured"] }) {
   );
 }
 
-function CommentsList({
-  newsletter,
-  comments,
-  loaded,
+function InlineComments({
+  items,
+  editTokens,
+  onEdit,
+  className,
 }: {
-  newsletter: Newsletter;
-  comments: LinkComment[];
-  loaded: boolean;
+  items: LinkComment[];
+  editTokens: Record<string, string>;
+  onEdit: (comment: LinkComment) => void;
+  className?: string;
 }) {
-  const itemOrderById = useMemo(() => {
-    const m = new Map<string, number>();
-    newsletter.items.forEach((it, idx) => m.set(it.id, idx + 1));
-    return m;
-  }, [newsletter.items]);
-
-  const open = comments.filter((c) => c.status === "OPEN");
-  const resolved = comments.filter((c) => c.status !== "OPEN");
-
-  if (!loaded && comments.length === 0) return null;
-
+  if (items.length === 0) return null;
+  // Break out of the surrounding article's Arial/justify styling so the
+  // annotation reads as overlay, not as part of the newsletter copy. Each
+  // card uses a status-tinted left border for at-a-glance triage.
   return (
-    <section className="mt-8">
-      <header className="mb-3 flex items-baseline justify-between gap-3">
-        <h2 className="font-display text-lg">Comments on this link</h2>
-        <span className="text-xs text-muted-foreground">
-          {comments.length === 0
-            ? "None yet"
-            : `${comments.length} · ${open.length} open`}
-        </span>
-      </header>
-
-      {comments.length === 0 ? (
-        <p className="rounded-md border border-dashed bg-card p-4 text-sm text-muted-foreground">
-          No comments yet. Anything you or other reviewers leave through this link will appear here, and stay visible until the editor revokes the link.
-        </p>
-      ) : (
-        <div className="space-y-3">
-          {open.length > 0 ? (
-            <CommentsSection
-              title="Open"
-              items={open}
-              itemOrderById={itemOrderById}
-            />
-          ) : null}
-          {resolved.length > 0 ? (
-            <CommentsSection
-              title="Resolved"
-              items={resolved}
-              itemOrderById={itemOrderById}
-            />
-          ) : null}
-        </div>
+    <ul
+      className={cn(
+        "space-y-1.5 font-sans not-italic text-left",
+        className,
       )}
-    </section>
+      onClick={(e) => e.stopPropagation()}
+    >
+      {items.map((c) => (
+        <InlineCommentCard
+          key={c.id}
+          comment={c}
+          canEdit={c.status === "OPEN" && Boolean(editTokens[c.id])}
+          onEdit={() => onEdit(c)}
+        />
+      ))}
+    </ul>
   );
 }
 
-function CommentsSection({
-  title,
-  items,
-  itemOrderById,
+const STATUS_BORDER: Record<CommentStatus, string> = {
+  OPEN: "border-l-amber-400",
+  ACCEPTED: "border-l-emerald-400",
+  REJECTED: "border-l-rose-400",
+  STALE: "border-l-stone-300",
+};
+
+function InlineCommentCard({
+  comment: c,
+  canEdit,
+  onEdit,
 }: {
-  title: string;
-  items: LinkComment[];
-  itemOrderById: Map<string, number>;
+  comment: LinkComment;
+  canEdit: boolean;
+  onEdit: () => void;
 }) {
+  const isImage = c.field === "HERO_IMAGE" || c.field === "ITEM_IMAGE";
   return (
-    <div className="space-y-2">
-      <h3 className="text-[11px] uppercase tracking-wider text-muted-foreground">{title}</h3>
-      <ul className="space-y-2">
-        {items.map((c) => (
-          <li key={c.id} className="rounded-md border bg-card p-3 text-sm shadow-sm">
-            <div className="mb-1 flex items-center justify-between gap-2">
-              <span className="truncate text-xs font-medium">
-                {c.guestName?.trim() || "Reviewer"}
-              </span>
-              <CommentStatusPill status={c.status} />
-            </div>
-            <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
-              {commentFieldLabel(c.field, c.itemId ? itemOrderById.get(c.itemId) ?? null : null)}
-            </p>
-            {c.field === "HERO_IMAGE" || c.field === "ITEM_IMAGE" ? (
-              <p className="mt-2 inline-flex items-center gap-1.5 text-xs italic text-muted-foreground">
-                <ImageIcon className="h-3.5 w-3.5" /> Comment on image
-              </p>
-            ) : c.selectedText ? (
-              <blockquote className="mt-2 border-l-2 border-stone-300 pl-3 text-xs italic text-muted-foreground">
-                “{c.selectedText}”
-              </blockquote>
-            ) : null}
-            <p className="mt-2 whitespace-pre-wrap text-sm">{c.body}</p>
-            {c.suggestedText ? (
-              <div className="mt-2">
-                <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Suggested</p>
-                <blockquote className="mt-1 border-l-2 border-emerald-400 pl-3 text-sm text-emerald-900 dark:text-emerald-200">
-                  {c.suggestedText}
-                </blockquote>
-              </div>
-            ) : null}
-            {c.resolvedAt ? (
-              <p className="mt-2 inline-flex items-center gap-1 text-[11px] text-muted-foreground">
-                {c.status === "ACCEPTED" ? <Check className="h-3 w-3 text-emerald-600" /> : null}
-                {c.status === "ACCEPTED"
-                  ? "Applied to the newsletter"
-                  : c.status === "REJECTED"
-                    ? "Declined by the editor"
-                    : "No longer applicable"}
-                {c.resolutionNote ? ` — “${c.resolutionNote}”` : ""}
-              </p>
-            ) : null}
-          </li>
-        ))}
-      </ul>
-    </div>
+    <li
+      className={cn(
+        "rounded-sm border border-l-4 bg-stone-50 p-2.5 text-[13px] leading-snug text-stone-900 shadow-[0_1px_0_rgba(0,0,0,0.03)]",
+        STATUS_BORDER[c.status],
+      )}
+    >
+      <div className="mb-1 flex items-center justify-between gap-2">
+        <span className="truncate text-[11px] font-medium text-stone-700">
+          {c.guestName?.trim() || "Reviewer"}
+        </span>
+        <div className="flex shrink-0 items-center gap-1.5">
+          {canEdit ? (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onEdit();
+              }}
+              className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider text-stone-600 hover:bg-stone-200 hover:text-stone-900"
+              title="Edit your comment"
+            >
+              <Pencil className="h-2.5 w-2.5" />
+              Edit
+            </button>
+          ) : null}
+          <CommentStatusPill status={c.status} />
+        </div>
+      </div>
+      {isImage ? (
+        <p className="mb-1 inline-flex items-center gap-1.5 text-[11px] italic text-stone-500">
+          <ImageIcon className="h-3 w-3" /> on image
+        </p>
+      ) : c.selectedText ? (
+        <blockquote className="mb-1 border-l border-stone-300 pl-2 text-[11px] italic text-stone-500">
+          “{c.selectedText}”
+        </blockquote>
+      ) : null}
+      <p className="whitespace-pre-wrap">{c.body}</p>
+      {c.suggestedText ? (
+        <div className="mt-1.5">
+          <p className="text-[9px] uppercase tracking-wider text-stone-500">Suggested</p>
+          <blockquote className="mt-0.5 border-l-2 border-emerald-400 pl-2 text-[13px] text-emerald-900">
+            {c.suggestedText}
+          </blockquote>
+        </div>
+      ) : null}
+      {c.resolvedAt ? (
+        <p className="mt-1.5 inline-flex items-center gap-1 text-[11px] text-stone-500">
+          {c.status === "ACCEPTED" ? <Check className="h-3 w-3 text-emerald-600" /> : null}
+          {c.status === "ACCEPTED"
+            ? "Applied to the newsletter"
+            : c.status === "REJECTED"
+              ? "Declined by the editor"
+              : "No longer applicable"}
+          {c.resolutionNote ? ` — “${c.resolutionNote}”` : ""}
+        </p>
+      ) : null}
+    </li>
   );
 }
 
@@ -724,29 +837,10 @@ function CommentStatusPill({ status }: { status: CommentStatus }) {
     STALE: "bg-stone-200 text-stone-700",
   };
   return (
-    <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider", styles[status])}>
+    <span className={cn("shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-medium uppercase tracking-wider", styles[status])}>
       {status === "OPEN" ? "Pending" : status === "ACCEPTED" ? "Applied" : status === "REJECTED" ? "Declined" : "Stale"}
     </span>
   );
-}
-
-function commentFieldLabel(field: CommentField, itemNumber: number | null): string {
-  switch (field) {
-    case "INTRO":
-      return "Intro";
-    case "INTRO_BUTTON_TEXT":
-      return "Intro · Button";
-    case "ITEM_TITLE":
-      return `Story ${itemNumber ?? "?"} · Title`;
-    case "ITEM_SUMMARY":
-      return `Story ${itemNumber ?? "?"} · Summary`;
-    case "ITEM_BUTTON_TEXT":
-      return `Story ${itemNumber ?? "?"} · Button`;
-    case "HERO_IMAGE":
-      return "Hero image";
-    case "ITEM_IMAGE":
-      return `Story ${itemNumber ?? "?"} · Image`;
-  }
 }
 
 function findFieldElement(node: Node | null): HTMLElement | null {
@@ -783,19 +877,24 @@ function CommentDialog({
   token,
   label,
   anchor,
+  editing,
   onClose,
   onSubmitted,
+  onCreated,
 }: {
   newsletterId: string;
   token: string;
   label: string | null;
   anchor: Anchor;
+  editing: EditingState | null;
   onClose: () => void;
   onSubmitted?: () => void;
+  onCreated?: (commentId: string, editToken: string) => void;
 }) {
+  const isEdit = editing !== null;
   const [name, setName] = useState(label ?? "");
-  const [body, setBody] = useState("");
-  const [suggestion, setSuggestion] = useState("");
+  const [body, setBody] = useState(editing?.initialBody ?? "");
+  const [suggestion, setSuggestion] = useState(editing?.initialSuggestion ?? "");
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
@@ -808,7 +907,7 @@ function CommentDialog({
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!name.trim()) {
+    if (!isEdit && !name.trim()) {
       toast.error("Please enter your name.");
       return;
     }
@@ -818,28 +917,50 @@ function CommentDialog({
     }
     setSubmitting(true);
     try {
-      const res = await fetch(`/api/newsletters/${newsletterId}/comments`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          itemId: anchor.itemId,
-          field: anchor.field,
-          selectedText: isImage ? undefined : anchor.selectedText,
-          contextBefore: isImage ? undefined : anchor.contextBefore,
-          contextAfter: isImage ? undefined : anchor.contextAfter,
-          body: body.trim(),
-          suggestedText: isImage ? null : (suggestion.trim() || null),
-          guestName: name.trim(),
-          previewToken: token,
-        }),
-      });
-      if (!res.ok) {
+      if (isEdit) {
+        const res = await fetch(`/api/newsletters/comments/${editing.commentId}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            body: body.trim(),
+            suggestedText: isImage ? null : (suggestion.trim() || null),
+            editToken: editing.editToken,
+          }),
+        });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          toast.error(data.error ?? "Could not update comment");
+          return;
+        }
+        toast.success("Comment updated.");
+      } else {
+        const res = await fetch(`/api/newsletters/${newsletterId}/comments`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            itemId: anchor.itemId,
+            field: anchor.field,
+            selectedText: isImage ? undefined : anchor.selectedText,
+            contextBefore: isImage ? undefined : anchor.contextBefore,
+            contextAfter: isImage ? undefined : anchor.contextAfter,
+            body: body.trim(),
+            suggestedText: isImage ? null : (suggestion.trim() || null),
+            guestName: name.trim(),
+            previewToken: token,
+          }),
+        });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          toast.error(data.error ?? "Could not submit comment");
+          return;
+        }
         const data = await res.json().catch(() => ({}));
-        toast.error(data.error ?? "Could not submit comment");
-        return;
+        localStorage.setItem(STORAGE_NAME_KEY, name.trim());
+        if (data?.comment?.id && typeof data.editToken === "string") {
+          onCreated?.(data.comment.id, data.editToken);
+        }
+        toast.success("Comment sent to the editor for review.");
       }
-      localStorage.setItem(STORAGE_NAME_KEY, name.trim());
-      toast.success("Comment sent to the editor for review.");
       onSubmitted?.();
       onClose();
     } finally {
@@ -852,8 +973,12 @@ function CommentDialog({
       <div className="max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-lg bg-background p-5 shadow-xl sm:rounded-lg sm:p-6">
         <div className="mb-4 flex items-start justify-between">
           <div>
-            <p className="text-xs uppercase tracking-wider text-muted-foreground">New comment</p>
-            <h2 className="font-display text-lg">Send feedback</h2>
+            <p className="text-xs uppercase tracking-wider text-muted-foreground">
+              {isEdit ? "Edit comment" : "New comment"}
+            </p>
+            <h2 className="font-display text-lg">
+              {isEdit ? "Update your feedback" : "Send feedback"}
+            </h2>
           </div>
           <button onClick={onClose} aria-label="Close" className="text-muted-foreground hover:text-foreground">
             <X className="h-4 w-4" />
@@ -874,10 +999,12 @@ function CommentDialog({
         </div>
 
         <form onSubmit={submit} className="space-y-3">
-          <div>
-            <Label htmlFor="name" className="text-xs">Your name *</Label>
-            <Input id="name" value={name} onChange={(e) => setName(e.target.value)} required maxLength={120} className="mt-1" />
-          </div>
+          {isEdit ? null : (
+            <div>
+              <Label htmlFor="name" className="text-xs">Your name *</Label>
+              <Input id="name" value={name} onChange={(e) => setName(e.target.value)} required maxLength={120} className="mt-1" />
+            </div>
+          )}
 
           <div>
             <Label htmlFor="body" className="text-xs">Comment *</Label>
@@ -911,7 +1038,7 @@ function CommentDialog({
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="outline" onClick={onClose} disabled={submitting}>Cancel</Button>
             <Button type="submit" disabled={submitting}>
-              {submitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null} Send
+              {submitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null} {isEdit ? "Save changes" : "Send"}
             </Button>
           </div>
         </form>

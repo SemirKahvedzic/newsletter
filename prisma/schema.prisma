@@ -449,6 +449,12 @@ model NewsletterComment {
   previewLinkId String?
   previewLink   NewsletterPreviewLink? @relation(fields: [previewLinkId], references: [id], onDelete: Cascade)
 
+  // Edit token issued to guest commenters at creation time and saved in their
+  // localStorage. The client must send it back to edit the comment later;
+  // editing is also limited to OPEN, non-deleted comments. Null for admin
+  // comments (admins identify via session in the dashboard instead).
+  editToken String?
+
   resolvedById   String?
   resolvedBy     User?     @relation("CommentResolver", fields: [resolvedById], references: [id], onDelete: SetNull)
   resolvedAt     DateTime?
@@ -456,11 +462,16 @@ model NewsletterComment {
 
   applyLogs NewsletterCommentApplyLog[]
 
+  // Soft delete: when set, the comment is hidden from all read paths but kept
+  // in storage so a super-admin can restore it from the activity log.
+  deletedAt DateTime?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([newsletterId, status])
   @@index([previewLinkId])
+  @@index([deletedAt])
 }
 
 model NewsletterCommentApplyLog {
@@ -489,10 +500,14 @@ model NewsletterPreviewLink {
   createdBy    User                @relation(fields: [createdById], references: [id])
   expiresAt    DateTime?
   revokedAt    DateTime?
+  // Soft delete: link disappears from the dashboard list and cannot be used,
+  // but the row + its comments stay around so a super-admin can restore them.
+  deletedAt    DateTime?
   comments     NewsletterComment[]
   createdAt    DateTime            @default(now())
 
   @@index([newsletterId])
+  @@index([deletedAt])
 }
 
 // ─── Activity log (super-admin audit trail) ──────────────────────────────

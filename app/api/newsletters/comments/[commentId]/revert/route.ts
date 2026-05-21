@@ -29,7 +29,7 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ co
         applyLogs: { orderBy: { createdAt: "desc" }, take: 1 },
       },
     });
-    if (!comment) return NextResponse.json({ error: "Not found" }, { status: 404 });
+    if (!comment || comment.deletedAt) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
     const access = await canManageNewsletter(comment.newsletterId, session.user.id, session.user.role);
     if (!access.ok) {

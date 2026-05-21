@@ -28,7 +28,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ com
         newsletter: { select: { id: true, title: true } },
       },
     });
-    if (!comment) return NextResponse.json({ error: "Not found" }, { status: 404 });
+    if (!comment || comment.deletedAt) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
     const access = await canManageNewsletter(comment.newsletterId, session.user.id, session.user.role);
     if (!access.ok) return NextResponse.json({ error: access.reason }, { status: access.reason === "not_found" ? 404 : 403 });
