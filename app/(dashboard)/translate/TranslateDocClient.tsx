@@ -33,6 +33,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn, formatDate, truncate } from "@/lib/utils";
+import { StyleRulesDialog, type StyleGuideRules } from "./StyleRulesDialog";
 
 type Seo = { seoTitle: string; seoDescription: string; abstract: string };
 
@@ -61,7 +62,12 @@ export type SavedDoc = {
   newsletters: { id: string; title: string }[];
 };
 
-type Props = { tonePresets: TonePreset[]; savedDocs: SavedDoc[] };
+type Props = {
+  tonePresets: TonePreset[];
+  savedDocs: SavedDoc[];
+  styleGuide: StyleGuideRules;
+  canEditStyleGuide: boolean;
+};
 
 const ACCEPTED = ".docx,.txt,.md";
 
@@ -71,7 +77,7 @@ const LIMITS = {
   abstract: 150,
 } as const;
 
-export function TranslateDocClient({ tonePresets, savedDocs }: Props) {
+export function TranslateDocClient({ tonePresets, savedDocs, styleGuide, canEditStyleGuide }: Props) {
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
@@ -426,30 +432,35 @@ export function TranslateDocClient({ tonePresets, savedDocs }: Props) {
               )}
             </div>
 
-            {tonePresets.length > 1 ? (
-              <div className="mt-6 grid items-end gap-3 sm:grid-cols-[1fr_220px]">
-                <div>
-                  <Label>Voice (optional)</Label>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    Tone preset for translation, SEO, and abstract.
-                  </p>
+            <div className="mt-6 space-y-3">
+              {tonePresets.length > 1 ? (
+                <div className="grid items-end gap-3 sm:grid-cols-[1fr_220px]">
+                  <div>
+                    <Label>Voice (optional)</Label>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Tone preset for translation, SEO, and abstract.
+                    </p>
+                  </div>
+                  <Select
+                    value={tonePresetId ?? "__default__"}
+                    onValueChange={(v) => setTonePresetId(v === "__default__" ? null : v)}
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="__default__">House default</SelectItem>
+                      {tonePresets.map((p) => (
+                        <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
-                <Select
-                  value={tonePresetId ?? "__default__"}
-                  onValueChange={(v) => setTonePresetId(v === "__default__" ? null : v)}
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="__default__">House default</SelectItem>
-                    {tonePresets.map((p) => (
-                      <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+              ) : null}
+              <div className="flex justify-end">
+                <StyleRulesDialog initial={styleGuide} canEdit={canEditStyleGuide} />
               </div>
-            ) : null}
+            </div>
           </CardContent>
         </Card>
       ) : (

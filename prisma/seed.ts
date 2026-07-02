@@ -1,5 +1,10 @@
 import { PrismaClient, Role, StoryStatus, SyncStatus } from "@prisma/client";
 import bcrypt from "bcryptjs";
+import {
+  DEFAULT_STYLE_BODY_RULES,
+  DEFAULT_STYLE_TITLE_CASE_RULES,
+  STYLE_GUIDE_SINGLETON_ID,
+} from "../lib/prompts/styleGuide";
 
 const prisma = new PrismaClient();
 
@@ -74,6 +79,17 @@ const DEMO_STORIES = [
 ];
 
 async function main() {
+  console.log("→ Seeding editorial style guide…");
+  await prisma.styleGuide.upsert({
+    where: { id: STYLE_GUIDE_SINGLETON_ID },
+    update: {},
+    create: {
+      id: STYLE_GUIDE_SINGLETON_ID,
+      bodyRules: DEFAULT_STYLE_BODY_RULES,
+      titleCaseRules: DEFAULT_STYLE_TITLE_CASE_RULES,
+    },
+  });
+
   console.log("→ Seeding tone presets…");
   for (const preset of TONE_PRESETS) {
     await prisma.tonePreset.upsert({

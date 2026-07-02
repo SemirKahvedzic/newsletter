@@ -6,6 +6,7 @@ import { logger } from "@/lib/logger";
 import { getTonePrompt } from "@/lib/prompts/tones";
 import { TRANSLATE_RAW_SYSTEM, buildTranslateRawUserMessage } from "@/lib/prompts/translateRaw";
 import { SEO_META_SYSTEM, buildSeoMetaUserMessage } from "@/lib/prompts/seoMeta";
+import { getStyleGuide } from "@/lib/prompts/styleGuide";
 import {
   NEWSLETTER_SYSTEM,
   buildNewsletterUserMessage,
@@ -118,8 +119,8 @@ export async function translateDocument(input: {
   bodyIt: string;
   tonePresetId?: string | null;
 }): Promise<string> {
-  const tone = await getTonePrompt(input.tonePresetId);
-  const system = `${TRANSLATE_RAW_SYSTEM}\n\nTONE PRESET — ${tone.name}:\n${tone.systemPrompt}`;
+  const [tone, style] = await Promise.all([getTonePrompt(input.tonePresetId), getStyleGuide()]);
+  const system = `${TRANSLATE_RAW_SYSTEM}\n\n${style.bodyRules}\n\nTONE PRESET — ${tone.name}:\n${tone.systemPrompt}`;
   // Approximate token budget: input chars/3, doubled headroom for output.
   const approxOutputTokens = Math.min(8000, Math.max(2000, Math.ceil(input.bodyIt.length / 2)));
   const { text } = await callClaude({
@@ -155,8 +156,8 @@ export async function generateSeoMeta(input: {
   bodyEn: string;
   tonePresetId?: string | null;
 }): Promise<SeoMetaResult> {
-  const tone = await getTonePrompt(input.tonePresetId);
-  const system = `${SEO_META_SYSTEM}\n\nTONE PRESET — ${tone.name}:\n${tone.systemPrompt}`;
+  const [tone, style] = await Promise.all([getTonePrompt(input.tonePresetId), getStyleGuide()]);
+  const system = `${SEO_META_SYSTEM}\n\n${style.titleCaseRules}\n\n${style.bodyRules}\n\nTONE PRESET — ${tone.name}:\n${tone.systemPrompt}`;
   const { text } = await callClaude({
     systemPrompt: system,
     userMessage: buildSeoMetaUserMessage(input),
