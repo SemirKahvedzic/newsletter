@@ -1,14 +1,17 @@
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { can } from "@/lib/permissions";
+import { getStyleGuide } from "@/lib/prompts/styleGuide";
 import { TranslateDocClient, type SavedDoc } from "./TranslateDocClient";
 
 export default async function TranslatePage() {
   const session = await auth();
   if (!session?.user) redirect("/login");
 
-  const [tonePresets, docs] = await Promise.all([
+  const [tonePresets, styleGuide, docs] = await Promise.all([
     db.tonePreset.findMany({ orderBy: { isDefault: "desc" } }),
+    getStyleGuide(),
     db.translatedDocument.findMany({
       orderBy: { updatedAt: "desc" },
       select: {
@@ -64,7 +67,12 @@ export default async function TranslatePage() {
           you can come back to it later.
         </p>
       </header>
-      <TranslateDocClient tonePresets={tonePresets} savedDocs={savedDocs} />
+      <TranslateDocClient
+        tonePresets={tonePresets}
+        savedDocs={savedDocs}
+        styleGuide={styleGuide}
+        canEditStyleGuide={can(session.user.role, "settings:manage")}
+      />
     </div>
   );
 }

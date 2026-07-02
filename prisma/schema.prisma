@@ -264,6 +264,18 @@ model TonePreset {
   socialPosts  SocialPost[]
 }
 
+// ─── Editorial style guide ────────────────────────────────────────────────
+// Single global record (id fixed to "singleton"). Applied on top of every
+// tone/voice preset during translation and SEO generation. Editable from the
+// Translate page (ADMIN only) so changes take effect without a deploy.
+model StyleGuide {
+  id             String   @id @default("singleton")
+  bodyRules      String   @db.Text
+  titleCaseRules String   @db.Text
+  updatedAt      DateTime @updatedAt
+  updatedById    String?
+}
+
 // ─── Saved translated documents (the /translate tool history) ─────────────
 
 model TranslatedDocument {
