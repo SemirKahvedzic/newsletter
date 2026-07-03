@@ -2,11 +2,14 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Copy, Download, Loader2, RefreshCw, Trash2, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Copy, Download, Loader2, RefreshCw, Trash2, X } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { cn, formatBytes } from "@/lib/utils";
+
+// How many saved images to show per page.
+const PAGE_SIZE = 20;
 
 type LibraryImage = {
   key: string;
@@ -30,6 +33,7 @@ export function ImageLibraryPanel({
   const [deletingKey, setDeletingKey] = useState<string | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [bulkDeleting, setBulkDeleting] = useState(false);
+  const [page, setPage] = useState(1);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -120,11 +124,25 @@ export function ImageLibraryPanel({
     });
   }
 
-  const allSelected = items.length > 0 && items.every((it) => selected.has(it.key));
+  // Paginate client-side (the library is capped at IMAGE_LIBRARY_LIMIT, so all
+  // items are already loaded). currentPage is clamped so deleting the last item
+  // on the final page can't strand an empty view.
+  const totalPages = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const pageItems = items.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+
+  // Select-all is scoped to the images visible on the current page.
+  const pageKeys = pageItems.map((it) => it.key);
+  const allSelected = pageKeys.length > 0 && pageKeys.every((k) => selected.has(k));
   const someSelected = selected.size > 0 && !allSelected;
 
   function toggleAll() {
-    setSelected(allSelected ? new Set() : new Set(items.map((it) => it.key)));
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (allSelected) pageKeys.forEach((k) => next.delete(k));
+      else pageKeys.forEach((k) => next.add(k));
+      return next;
+    });
   }
 
   async function bulkDelete() {
@@ -240,7 +258,7 @@ export function ImageLibraryPanel({
         </Card>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {items.map((it) => (
+          {pageItems.map((it) => (
             <Card
               key={it.key}
               className={cn(
@@ -310,6 +328,30 @@ export function ImageLibraryPanel({
           ))}
         </div>
       )}
+
+      {totalPages > 1 ? (
+        <div className="flex items-center justify-between text-sm">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setPage(currentPage - 1)}
+            disabled={currentPage <= 1}
+          >
+            <ArrowLeft className="mr-1 h-3 w-3" /> Previous
+          </Button>
+          <span className="text-muted-foreground">
+            Page {currentPage} / {totalPages}
+          </span>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setPage(currentPage + 1)}
+            disabled={currentPage >= totalPages}
+          >
+            Next <ArrowRight className="ml-1 h-3 w-3" />
+          </Button>
+        </div>
+      ) : null}
     </section>
   );
 }
