@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Download, FileText, FolderUp, Image as ImageIcon, Loader2, Trash2, Upload } from "lucide-react";
+import { ArrowLeft, ArrowRight, Download, FileText, FolderUp, Image as ImageIcon, Loader2, Trash2, Upload } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -29,6 +29,8 @@ type Props = { initialFolders: FolderSummary[] };
 
 type ScannedFile = { file: File; path: string };
 
+const PAGE_SIZE = 12;
+
 export function StoriesClient({ initialFolders }: Props) {
   const router = useRouter();
   const folderInputRef = useRef<HTMLInputElement>(null);
@@ -40,6 +42,15 @@ export function StoriesClient({ initialFolders }: Props) {
   const [uploadProgress, setUploadProgress] = useState<{ done: number; total: number } | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+
+  // ── Pagination ─────────────────────────────────────────────────────────
+  const totalPages = Math.max(1, Math.ceil(initialFolders.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const pageFolders = initialFolders.slice(
+    (currentPage - 1) * PAGE_SIZE,
+    currentPage * PAGE_SIZE,
+  );
 
   // ── Folder scanning ────────────────────────────────────────────────────
 
@@ -343,8 +354,9 @@ export function StoriesClient({ initialFolders }: Props) {
           description="Drop your first folder above to get started."
         />
       ) : (
+        <>
         <div className="grid gap-4 md:grid-cols-2">
-          {initialFolders.map((folder) => (
+          {pageFolders.map((folder) => (
             <Card key={folder.id} className="overflow-hidden transition-shadow hover:shadow-md">
               <CardContent className="space-y-3 pt-6">
                 <Link href={`/stories/${folder.id}`} className="block min-w-0">
@@ -399,6 +411,31 @@ export function StoriesClient({ initialFolders }: Props) {
             </Card>
           ))}
         </div>
+
+        {totalPages > 1 ? (
+          <div className="flex items-center justify-between text-sm">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setPage(currentPage - 1)}
+              disabled={currentPage <= 1}
+            >
+              <ArrowLeft className="mr-1 h-3 w-3" /> Previous
+            </Button>
+            <span className="text-muted-foreground">
+              Page {currentPage} / {totalPages}
+            </span>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setPage(currentPage + 1)}
+              disabled={currentPage >= totalPages}
+            >
+              Next <ArrowRight className="ml-1 h-3 w-3" />
+            </Button>
+          </div>
+        ) : null}
+        </>
       )}
     </div>
   );
