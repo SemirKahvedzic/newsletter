@@ -7,11 +7,12 @@ import { LogsClient, type LogRow } from "./LogsClient";
 
 export const dynamic = "force-dynamic";
 
-const PAGE_SIZE = 100;
+const PAGE_SIZE = 50;
 
 type SearchParams = {
   entity?: string;
   action?: string;
+  page?: string;
 };
 
 export default async function LogsPage({
@@ -31,14 +32,22 @@ export default async function LogsPage({
   if (entity) where.entity = entity;
   if (action) where.action = action;
 
-  const events = await db.activityLog.findMany({
-    where,
-    orderBy: { createdAt: "desc" },
-    take: PAGE_SIZE,
-    include: {
-      actor: { select: { name: true, email: true, role: true } },
-    },
-  });
+  const page = Math.max(1, Number(sp.page) || 1);
+
+  const [total, events] = await Promise.all([
+    db.activityLog.count({ where }),
+    db.activityLog.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      skip: (page - 1) * PAGE_SIZE,
+      take: PAGE_SIZE,
+      include: {
+        actor: { select: { name: true, email: true, role: true } },
+      },
+    }),
+  ]);
+
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   // For DELETED rows, check whether the soft-deleted record still exists and
   // can be brought back. Bulk-fetch by entity type to keep this O(2) queries
@@ -102,11 +111,19 @@ export default async function LogsPage({
         <h1 className="font-display text-3xl tracking-tight">Activity logs</h1>
         <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
           Chronological record of who created, edited, deleted, or otherwise touched
-          editorial content. Newest first. Showing up to {PAGE_SIZE} most recent events.
+          editorial content. Newest first. {total.toLocaleString()} event
+          {total === 1 ? "" : "s"} total.
         </p>
       </header>
 
-      <LogsClient rows={rows} currentEntity={entity ?? null} currentAction={action ?? null} />
+      <LogsClient
+        rows={rows}
+        currentEntity={entity ?? null}
+        currentAction={action ?? null}
+        page={page}
+        totalPages={totalPages}
+        total={total}
+      />
     </div>
   );
 }

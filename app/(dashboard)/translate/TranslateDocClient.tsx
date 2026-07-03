@@ -4,6 +4,8 @@ import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
+  ArrowLeft,
+  ArrowRight,
   Calendar,
   Copy,
   Download,
@@ -70,6 +72,10 @@ type Props = {
 };
 
 const ACCEPTED = ".docx,.txt,.md";
+
+// How many saved translations (date view) or newsletter groups (newsletter
+// view) to show per page.
+const SAVED_PAGE_SIZE = 20;
 
 const LIMITS = {
   seoTitle: 60,
@@ -609,6 +615,12 @@ function SavedDocsSection({
   onDelete: (id: string, title: string) => void;
 }) {
   const [groupBy, setGroupBy] = useState<"date" | "newsletter">("date");
+  const [page, setPage] = useState(1);
+
+  function switchGroupBy(next: "date" | "newsletter") {
+    setGroupBy(next);
+    setPage(1);
+  }
 
   const grouped = useMemo(() => {
     if (groupBy !== "newsletter") return null;
@@ -741,6 +753,26 @@ function SavedDocsSection({
     </div>
   );
 
+  // Pagination unit differs per view: individual documents (date) vs.
+  // newsletter groups (newsletter). Orphaned docs count as one trailing block.
+  const newsletterBlocks =
+    groupBy === "newsletter" && grouped
+      ? [
+          ...grouped.groups.map((g) => ({ kind: "group" as const, group: g })),
+          ...(grouped.orphans.length > 0
+            ? [{ kind: "orphans" as const, docs: grouped.orphans }]
+            : []),
+        ]
+      : [];
+
+  const totalItems = groupBy === "newsletter" ? newsletterBlocks.length : savedDocs.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / SAVED_PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const sliceStart = (currentPage - 1) * SAVED_PAGE_SIZE;
+  const sliceEnd = sliceStart + SAVED_PAGE_SIZE;
+  const pageDocs = savedDocs.slice(sliceStart, sliceEnd);
+  const pageBlocks = newsletterBlocks.slice(sliceStart, sliceEnd);
+
   return (
     <section className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -749,7 +781,7 @@ function SavedDocsSection({
           <div className="flex rounded-sm border bg-card p-0.5">
             <button
               type="button"
-              onClick={() => setGroupBy("date")}
+              onClick={() => switchGroupBy("date")}
               className={cn(
                 "inline-flex items-center gap-1.5 rounded-sm px-2.5 py-1 text-xs transition-colors",
                 groupBy === "date" ? "bg-secondary text-foreground" : "text-muted-foreground hover:text-foreground",
@@ -759,7 +791,7 @@ function SavedDocsSection({
             </button>
             <button
               type="button"
-              onClick={() => setGroupBy("newsletter")}
+              onClick={() => switchGroupBy("newsletter")}
               className={cn(
                 "inline-flex items-center gap-1.5 rounded-sm px-2.5 py-1 text-xs transition-colors",
                 groupBy === "newsletter" ? "bg-secondary text-foreground" : "text-muted-foreground hover:text-foreground",
@@ -782,39 +814,64 @@ function SavedDocsSection({
         </Card>
       ) : groupBy === "date" || !grouped ? (
         <Card>
-          <CardContent className="divide-y p-0">{savedDocs.map((d) => renderRow(d))}</CardContent>
+          <CardContent className="divide-y p-0">{pageDocs.map((d) => renderRow(d))}</CardContent>
         </Card>
       ) : (
         <div className="space-y-4">
-          {grouped.groups.map((g) => (
-            <div key={g.id} className="space-y-2">
-              <p className="flex items-center gap-2 text-xs uppercase tracking-wider text-muted-foreground">
-                <Mail className="h-3 w-3" strokeWidth={1.5} />
-                {g.title}
-                <span className="text-foreground/40">·</span>
-                <span className="font-mono tabular-nums">{g.docs.length}</span>
-              </p>
-              <Card>
-                <CardContent className="divide-y p-0">
-                  {g.docs.map((d) => renderRow(d, false))}
-                </CardContent>
-              </Card>
-            </div>
-          ))}
-          {grouped.orphans.length > 0 ? (
-            <div className="space-y-2">
-              <p className="text-xs uppercase tracking-wider text-muted-foreground">
-                Not in any newsletter · {grouped.orphans.length}
-              </p>
-              <Card>
-                <CardContent className="divide-y p-0">
-                  {grouped.orphans.map((d) => renderRow(d, false))}
-                </CardContent>
-              </Card>
-            </div>
-          ) : null}
+          {pageBlocks.map((block) =>
+            block.kind === "group" ? (
+              <div key={block.group.id} className="space-y-2">
+                <p className="flex items-center gap-2 text-xs uppercase tracking-wider text-muted-foreground">
+                  <Mail className="h-3 w-3" strokeWidth={1.5} />
+                  {block.group.title}
+                  <span className="text-foreground/40">·</span>
+                  <span className="font-mono tabular-nums">{block.group.docs.length}</span>
+                </p>
+                <Card>
+                  <CardContent className="divide-y p-0">
+                    {block.group.docs.map((d) => renderRow(d, false))}
+                  </CardContent>
+                </Card>
+              </div>
+            ) : (
+              <div key="__orphans__" className="space-y-2">
+                <p className="text-xs uppercase tracking-wider text-muted-foreground">
+                  Not in any newsletter · {block.docs.length}
+                </p>
+                <Card>
+                  <CardContent className="divide-y p-0">
+                    {block.docs.map((d) => renderRow(d, false))}
+                  </CardContent>
+                </Card>
+              </div>
+            ),
+          )}
         </div>
       )}
+
+      {totalPages > 1 ? (
+        <div className="flex items-center justify-between text-sm">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setPage(currentPage - 1)}
+            disabled={currentPage <= 1}
+          >
+            <ArrowLeft className="mr-1 h-3 w-3" /> Previous
+          </Button>
+          <span className="text-muted-foreground">
+            Page {currentPage} / {totalPages}
+          </span>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setPage(currentPage + 1)}
+            disabled={currentPage >= totalPages}
+          >
+            Next <ArrowRight className="ml-1 h-3 w-3" />
+          </Button>
+        </div>
+      ) : null}
     </section>
   );
 }

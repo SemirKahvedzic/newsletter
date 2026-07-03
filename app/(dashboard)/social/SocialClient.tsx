@@ -4,6 +4,8 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
+  ArrowLeft,
+  ArrowRight,
   ChevronLeft,
   ChevronRight,
   Copy,
@@ -124,6 +126,9 @@ const PLATFORM_META: Record<
 
 const ALL_PLATFORMS: Platform[] = ["linkedin", "instagram", "facebook"];
 
+// How many saved posts to show per page.
+const SAVED_PAGE_SIZE = 20;
+
 function normalizeImages(raw: unknown): LibraryImage[] {
   if (!Array.isArray(raw)) return [];
   return raw
@@ -165,6 +170,16 @@ export function SocialClient({ tonePresets, docs, savedPosts }: Props) {
   const [saving, setSaving] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [savedPage, setSavedPage] = useState(1);
+
+  // Paginate the saved list client-side. currentPage is clamped so deleting the
+  // last item on the final page can't strand the user on an empty page.
+  const savedTotalPages = Math.max(1, Math.ceil(savedPosts.length / SAVED_PAGE_SIZE));
+  const savedCurrentPage = Math.min(savedPage, savedTotalPages);
+  const pagedPosts = savedPosts.slice(
+    (savedCurrentPage - 1) * SAVED_PAGE_SIZE,
+    savedCurrentPage * SAVED_PAGE_SIZE,
+  );
 
   const editing =
     editor.linkedin !== null || editor.instagram !== null || editor.facebook !== null;
@@ -520,7 +535,7 @@ export function SocialClient({ tonePresets, docs, savedPosts }: Props) {
         ) : (
           <Card>
             <CardContent className="divide-y p-0">
-              {savedPosts.map((p) => (
+              {pagedPosts.map((p) => (
                 <div
                   key={p.id}
                   className={cn(
@@ -575,6 +590,30 @@ export function SocialClient({ tonePresets, docs, savedPosts }: Props) {
             </CardContent>
           </Card>
         )}
+
+        {savedTotalPages > 1 ? (
+          <div className="flex items-center justify-between text-sm">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setSavedPage(savedCurrentPage - 1)}
+              disabled={savedCurrentPage <= 1}
+            >
+              <ArrowLeft className="mr-1 h-3 w-3" /> Previous
+            </Button>
+            <span className="text-muted-foreground">
+              Page {savedCurrentPage} / {savedTotalPages}
+            </span>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setSavedPage(savedCurrentPage + 1)}
+              disabled={savedCurrentPage >= savedTotalPages}
+            >
+              Next <ArrowRight className="ml-1 h-3 w-3" />
+            </Button>
+          </div>
+        ) : null}
       </section>
     </div>
   );

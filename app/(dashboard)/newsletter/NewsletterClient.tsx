@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
   ArrowDown,
+  ArrowLeft,
+  ArrowRight,
   ArrowUp,
   Code2,
   Copy,
@@ -107,6 +109,9 @@ const DEFAULT_SUBTITLE = "Weekly News";
 
 const REQUIRED = 5;
 
+// How many saved newsletters to show per page.
+const SAVED_PAGE_SIZE = 20;
+
 const EMPTY_EDITOR: EditorState = {
   newsletterId: null,
   title: "",
@@ -147,6 +152,16 @@ export function NewsletterClient({ tonePresets, docs, savedNewsletters }: Props)
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [cloningId, setCloningId] = useState<string | null>(null);
   const [pickerTarget, setPickerTarget] = useState<ImagePickerTarget | null>(null);
+  const [savedPage, setSavedPage] = useState(1);
+
+  // Paginate the saved list client-side. currentPage is clamped so deleting the
+  // last item on the final page can't strand the user on an empty page.
+  const savedTotalPages = Math.max(1, Math.ceil(savedNewsletters.length / SAVED_PAGE_SIZE));
+  const savedCurrentPage = Math.min(savedPage, savedTotalPages);
+  const pagedNewsletters = savedNewsletters.slice(
+    (savedCurrentPage - 1) * SAVED_PAGE_SIZE,
+    savedCurrentPage * SAVED_PAGE_SIZE,
+  );
 
   const editing = editor.items.length === REQUIRED;
   const editorKey = JSON.stringify(editor);
@@ -533,7 +548,7 @@ export function NewsletterClient({ tonePresets, docs, savedNewsletters }: Props)
         ) : (
           <Card>
             <CardContent className="divide-y p-0">
-              {savedNewsletters.map((n) => (
+              {pagedNewsletters.map((n) => (
                 <div
                   key={n.id}
                   className={cn(
@@ -671,6 +686,30 @@ export function NewsletterClient({ tonePresets, docs, savedNewsletters }: Props)
             </CardContent>
           </Card>
         )}
+
+        {savedTotalPages > 1 ? (
+          <div className="flex items-center justify-between text-sm">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setSavedPage(savedCurrentPage - 1)}
+              disabled={savedCurrentPage <= 1}
+            >
+              <ArrowLeft className="mr-1 h-3 w-3" /> Previous
+            </Button>
+            <span className="text-muted-foreground">
+              Page {savedCurrentPage} / {savedTotalPages}
+            </span>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setSavedPage(savedCurrentPage + 1)}
+              disabled={savedCurrentPage >= savedTotalPages}
+            >
+              Next <ArrowRight className="ml-1 h-3 w-3" />
+            </Button>
+          </div>
+        ) : null}
       </section>
 
       <LibraryImagePicker

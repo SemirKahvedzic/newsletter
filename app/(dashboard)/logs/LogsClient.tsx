@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { ActivityAction, ActivityEntity, Role } from "@prisma/client";
 import { formatDistanceToNowStrict } from "date-fns";
-import { FileText, Link2, Loader2, Mail, MessageSquare, RotateCcw, Share2 } from "lucide-react";
+import { ArrowRight, FileText, Link2, Loader2, Mail, MessageSquare, RotateCcw, Share2 } from "lucide-react";
 import { toast } from "sonner";
 import { Card, CardContent } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -67,10 +67,16 @@ export function LogsClient({
   rows,
   currentEntity,
   currentAction,
+  page,
+  totalPages,
+  total,
 }: {
   rows: LogRow[];
   currentEntity: ActivityEntity | null;
   currentAction: ActivityAction | null;
+  page: number;
+  totalPages: number;
+  total: number;
 }) {
   const router = useRouter();
   const params = useSearchParams();
@@ -79,8 +85,18 @@ export function LogsClient({
     const next = new URLSearchParams(params.toString());
     if (!value || value === "__all__") next.delete(key);
     else next.set(key, value);
+    // Changing a filter resets to the first page — the old page may not exist.
+    next.delete("page");
     const qs = next.toString();
     router.push(qs ? `/logs?${qs}` : "/logs");
+  }
+
+  function pageHref(p: number): string {
+    const next = new URLSearchParams(params.toString());
+    if (p <= 1) next.delete("page");
+    else next.set("page", String(p));
+    const qs = next.toString();
+    return qs ? `/logs?${qs}` : "/logs";
   }
 
   return (
@@ -133,6 +149,30 @@ export function LogsClient({
           </CardContent>
         </Card>
       )}
+
+      {totalPages > 1 ? (
+        <div className="flex items-center justify-between text-sm">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => router.push(pageHref(page - 1))}
+            disabled={page <= 1}
+          >
+            ← Previous
+          </Button>
+          <span className="text-muted-foreground">
+            Page {page} / {totalPages} · {total.toLocaleString()} total
+          </span>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => router.push(pageHref(page + 1))}
+            disabled={page >= totalPages}
+          >
+            Next <ArrowRight className="ml-1 h-3 w-3" />
+          </Button>
+        </div>
+      ) : null}
     </div>
   );
 }

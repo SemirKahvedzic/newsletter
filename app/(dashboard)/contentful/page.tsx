@@ -4,7 +4,7 @@ import { auth } from "@/lib/auth";
 import { cma, cmaScope, CONTENT_TYPE, isContentfulConfigured } from "@/lib/contentful";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Plus } from "lucide-react";
+import { Info, Plus } from "lucide-react";
 import { StoryListClient, type StorySummary } from "@/components/contentful/StoryListClient";
 
 const PAGE_SIZE = 25;
@@ -119,6 +119,17 @@ export default async function ContentfulPage({
           </Link>
         </Button>
       </header>
+
+      <div className="flex items-start gap-3 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm dark:border-amber-900/50 dark:bg-amber-950/30">
+        <Info className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-500" strokeWidth={1.5} />
+        <p className="text-amber-900 dark:text-amber-200">
+          This workspace connects to Contentful using{" "}
+          <strong className="font-semibold">Semir Kahvedzic&apos;s</strong> personal access token.
+          Anything you do here — creating, editing, publishing, or deleting stories — is performed
+          as Semir and recorded under his name in Contentful&apos;s history. Please double-check
+          before you change or add anything.
+        </p>
+      </div>
 
       <StoryListClient
         stories={summaries}
