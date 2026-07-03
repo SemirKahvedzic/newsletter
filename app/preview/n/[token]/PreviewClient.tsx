@@ -380,7 +380,7 @@ export function PreviewClient({
         ref={articleRef}
         onClick={handleFieldTap}
         className={cn(
-          "overflow-hidden rounded-lg border bg-card font-['Arial'] shadow-sm",
+          "newsletter-canvas overflow-hidden rounded-lg border bg-card font-['Arial'] shadow-sm",
           isTouch && "[&_[data-field]]:cursor-pointer [&_[data-field]]:rounded-sm [&_[data-field]]:transition-colors [&_[data-field]:active]:bg-champagne/15"
         )}
       >

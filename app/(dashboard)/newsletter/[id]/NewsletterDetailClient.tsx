@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Copy, Loader2, RefreshCw, Send, Trash2 } from "lucide-react";
+import { Copy, Loader2, RefreshCw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -227,7 +227,6 @@ export function NewsletterDetailClient({ newsletter }: { newsletter: Newsletter 
               Comments {open.length > 0 ? `(${open.length})` : ""}
             </TabsTrigger>
             <TabsTrigger value="links" className="flex-1">Links</TabsTrigger>
-            <TabsTrigger value="test" className="flex-1">Test send</TabsTrigger>
           </TabsList>
 
           <TabsContent value="comments" className="space-y-3">
@@ -288,10 +287,6 @@ export function NewsletterDetailClient({ newsletter }: { newsletter: Newsletter 
           <TabsContent value="links" className="space-y-3">
             <PreviewLinksPanel newsletterId={newsletter.id} links={links} onChange={fetchLinks} />
           </TabsContent>
-
-          <TabsContent value="test" className="space-y-3">
-            <TestSendPanel newsletterId={newsletter.id} />
-          </TabsContent>
         </Tabs>
       </aside>
     </div>
@@ -308,7 +303,7 @@ function NewsletterPreview({
   commentCounts: Map<string, number>;
 }) {
   return (
-    <article className="mx-auto w-full max-w-[600px] overflow-hidden rounded-lg border bg-card font-['Arial'] shadow-sm">
+    <article className="newsletter-canvas mx-auto w-full max-w-[600px] overflow-hidden rounded-lg border bg-card font-['Arial'] shadow-sm">
       <div
         className="border-b px-8 py-5 text-center"
         // eslint-disable-next-line react/no-danger
@@ -860,99 +855,6 @@ function PreviewLinksPanel({
           })}
         </ul>
       )}
-    </div>
-  );
-}
-
-// ──────────────────────────────────────────────────────────────────────────
-
-function TestSendPanel({ newsletterId }: { newsletterId: string }) {
-  const [recipients, setRecipients] = useState("");
-  const [note, setNote] = useState("");
-  const [sending, setSending] = useState(false);
-  const [lastSent, setLastSent] = useState<string[] | null>(null);
-
-  async function send() {
-    const list = recipients
-      .split(/[,\s\n]+/)
-      .map((s) => s.trim())
-      .filter(Boolean);
-    if (list.length === 0) {
-      toast.error("Enter at least one email address.");
-      return;
-    }
-    if (list.length > 5) {
-      toast.error("Up to 5 recipients per test send.");
-      return;
-    }
-
-    setSending(true);
-    try {
-      const res = await fetch(`/api/newsletters/${newsletterId}/send-test`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ recipients: list, note: note.trim() || undefined }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        toast.error(data.error ?? "Send failed");
-        return;
-      }
-      toast.success(`Test sent to ${list.length} recipient${list.length === 1 ? "" : "s"}`);
-      setLastSent(list);
-    } finally {
-      setSending(false);
-    }
-  }
-
-  return (
-    <div className="space-y-3">
-      <Card>
-        <CardContent className="space-y-3 p-4">
-          <p className="text-xs text-muted-foreground">
-            Send a real email with the rendered newsletter to up to 5 reviewers. The recipient gets the email exactly as
-            subscribers will, prefixed with <strong>[TEST]</strong> and a small banner identifying the sender.
-          </p>
-
-          <div>
-            <Label htmlFor="recipients" className="text-xs">Recipients</Label>
-            <Textarea
-              id="recipients"
-              value={recipients}
-              onChange={(e) => setRecipients(e.target.value)}
-              placeholder="reviewer@roarington.com, another@partner.com"
-              rows={2}
-              className="mt-1 text-sm"
-            />
-            <p className="mt-1 text-[10px] text-muted-foreground">Comma or newline separated. Max 5.</p>
-          </div>
-
-          <div>
-            <Label htmlFor="note" className="text-xs">Note (optional)</Label>
-            <Textarea
-              id="note"
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              placeholder="Please review by Thursday — focus on the intro and second story."
-              rows={3}
-              maxLength={500}
-              className="mt-1 text-sm"
-            />
-            <p className="mt-1 text-[10px] text-muted-foreground">Shown in a yellow banner at the top of the email.</p>
-          </div>
-
-          <Button onClick={send} disabled={sending} size="sm" className="w-full">
-            {sending ? <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" /> : <Send className="mr-2 h-3.5 w-3.5" />}
-            Send test
-          </Button>
-        </CardContent>
-      </Card>
-
-      {lastSent ? (
-        <p className="text-xs text-muted-foreground">
-          Last sent to: {lastSent.join(", ")}
-        </p>
-      ) : null}
     </div>
   );
 }

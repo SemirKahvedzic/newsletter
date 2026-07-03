@@ -65,3 +65,26 @@
 .eyebrow {
   @apply font-sans text-[11px] uppercase tracking-[0.22em] text-muted-foreground;
 }
+
+/*
+ * Newsletter/email preview surface. The rendered email is always sent on the
+ * light "paper" palette (see BRAND in newsletter-html.service.ts) — that's what
+ * recipients see in their inbox — so the WYSIWYG preview must stay light even
+ * when the dashboard is in dark mode. Locking the theme tokens to their light
+ * values here keeps every bg-card / text-foreground / bg-foreground button /
+ * border inside the preview resolving to the light palette, matching the email
+ * and keeping the dark #1a1a1a wordmark readable on a white card.
+ */
+.newsletter-canvas {
+  --background: 36 24% 96%;
+  --foreground: 240 6% 5%;
+  --card: 0 0% 100%;
+  --card-foreground: 240 6% 5%;
+  --secondary: 35 22% 92%;
+  --secondary-foreground: 240 6% 5%;
+  --muted: 35 22% 92%;
+  --muted-foreground: 240 4% 36%;
+  --border: 35 18% 87%;
+  background-color: hsl(var(--card));
+  color: hsl(var(--foreground));
+}
