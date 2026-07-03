@@ -203,8 +203,8 @@ export async function generateNewsletterTemplate(input: {
     throw new Error(`Newsletter requires exactly 5 articles; received ${input.articles.length}.`);
   }
 
-  const tone = await getTonePrompt(input.tonePresetId);
-  const system = `${NEWSLETTER_SYSTEM}\n\nTONE PRESET — ${tone.name}:\n${tone.systemPrompt}`;
+  const [tone, style] = await Promise.all([getTonePrompt(input.tonePresetId), getStyleGuide()]);
+  const system = `${NEWSLETTER_SYSTEM}\n\n${style.titleCaseRules}\n\n${style.bodyRules}\n\nTONE PRESET — ${tone.name}:\n${tone.systemPrompt}`;
 
   const { text } = await callClaude({
     systemPrompt: system,
@@ -250,8 +250,8 @@ export async function generateSocialPosts(input: {
     throw new Error("Pick at least one platform.");
   }
 
-  const tone = await getTonePrompt(input.tonePresetId);
-  const system = `${buildSocialSystem(input.platforms)}\n\nTONE PRESET — ${tone.name}:\n${tone.systemPrompt}`;
+  const [tone, style] = await Promise.all([getTonePrompt(input.tonePresetId), getStyleGuide()]);
+  const system = `${buildSocialSystem(input.platforms)}\n\n${style.bodyRules}\n\nTONE PRESET — ${tone.name}:\n${tone.systemPrompt}`;
 
   const { text } = await callClaude({
     systemPrompt: system,
