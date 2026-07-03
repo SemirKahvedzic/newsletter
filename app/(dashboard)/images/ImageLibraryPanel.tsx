@@ -2,10 +2,11 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Copy, Download, Loader2, RefreshCw, Trash2 } from "lucide-react";
+import { Copy, Download, Loader2, RefreshCw, Trash2, X } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { formatBytes } from "@/lib/utils";
+import { Checkbox } from "@/components/ui/checkbox";
+import { cn, formatBytes } from "@/lib/utils";
 
 type LibraryImage = {
   key: string;
@@ -27,6 +28,8 @@ export function ImageLibraryPanel({
   const [loading, setLoading] = useState(false);
   const [configured, setConfigured] = useState(true);
   const [deletingKey, setDeletingKey] = useState<string | null>(null);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [bulkDeleting, setBulkDeleting] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -35,7 +38,14 @@ export function ImageLibraryPanel({
       const json = await res.json();
       if (!res.ok) throw new Error(json?.error ?? `Failed (${res.status})`);
       setConfigured(json.configured ?? true);
-      setItems(json.items ?? []);
+      const nextItems: LibraryImage[] = json.items ?? [];
+      setItems(nextItems);
+      // Drop any selections that no longer exist after a reload.
+      setSelected((prev) => {
+        const validKeys = new Set(nextItems.map((it) => it.key));
+        const next = new Set([...prev].filter((k) => validKeys.has(k)));
+        return next.size === prev.size ? prev : next;
+      });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to load library");
     } finally {
@@ -87,11 +97,66 @@ export function ImageLibraryPanel({
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json?.error ?? `Failed (${res.status})`);
       setItems((prev) => prev.filter((it) => it.key !== key));
+      setSelected((prev) => {
+        if (!prev.has(key)) return prev;
+        const next = new Set(prev);
+        next.delete(key);
+        return next;
+      });
       toast.success("Removed");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Delete failed");
     } finally {
       setDeletingKey(null);
+    }
+  }
+
+  function toggleSelected(key: string) {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }
+
+  const allSelected = items.length > 0 && items.every((it) => selected.has(it.key));
+  const someSelected = selected.size > 0 && !allSelected;
+
+  function toggleAll() {
+    setSelected(allSelected ? new Set() : new Set(items.map((it) => it.key)));
+  }
+
+  async function bulkDelete() {
+    const keys = Array.from(selected);
+    if (keys.length === 0) return;
+    if (!confirm(`Delete ${keys.length} image${keys.length === 1 ? "" : "s"}? This cannot be undone.`)) {
+      return;
+    }
+    setBulkDeleting(true);
+    try {
+      const results = await Promise.allSettled(
+        keys.map((key) =>
+          fetch(`/api/images/library/${encodeURIComponent(key)}`, { method: "DELETE" }).then(
+            (res) => {
+              if (!res.ok) throw new Error();
+              return key;
+            },
+          ),
+        ),
+      );
+      const deleted = new Set(
+        results
+          .filter((r): r is PromiseFulfilledResult<string> => r.status === "fulfilled")
+          .map((r) => r.value),
+      );
+      const fail = keys.length - deleted.size;
+      setItems((prev) => prev.filter((it) => !deleted.has(it.key)));
+      setSelected(new Set());
+      if (deleted.size > 0) toast.success(`Removed ${deleted.size} image${deleted.size === 1 ? "" : "s"}`);
+      if (fail > 0) toast.error(`${fail} could not be deleted`);
+    } finally {
+      setBulkDeleting(false);
     }
   }
 
@@ -124,6 +189,49 @@ export function ImageLibraryPanel({
         </Button>
       </div>
 
+      {items.length > 0 ? (
+        <div className="flex items-center gap-3 rounded-md border bg-secondary/30 px-4 py-2">
+          <label className="flex items-center gap-2">
+            <Checkbox
+              checked={allSelected ? true : someSelected ? "indeterminate" : false}
+              onCheckedChange={toggleAll}
+              disabled={bulkDeleting}
+              aria-label="Select all images"
+            />
+            <span className="text-xs text-muted-foreground">
+              {selected.size > 0 ? `${selected.size} selected` : "Select all"}
+            </span>
+          </label>
+          {selected.size > 0 ? (
+            <>
+              <Button
+                size="sm"
+                variant="outline"
+                className="text-destructive hover:text-destructive"
+                onClick={bulkDelete}
+                disabled={bulkDeleting}
+              >
+                {bulkDeleting ? (
+                  <Loader2 className="mr-2 h-3 w-3 animate-spin" />
+                ) : (
+                  <Trash2 className="mr-2 h-3 w-3" />
+                )}
+                Delete {selected.size}
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                className="ml-auto"
+                onClick={() => setSelected(new Set())}
+                disabled={bulkDeleting}
+              >
+                <X className="mr-1 h-3 w-3" /> Clear
+              </Button>
+            </>
+          ) : null}
+        </div>
+      ) : null}
+
       {items.length === 0 && !loading ? (
         <Card>
           <CardContent className="py-8 text-center text-sm text-muted-foreground">
@@ -133,16 +241,32 @@ export function ImageLibraryPanel({
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {items.map((it) => (
-            <Card key={it.key} className="overflow-hidden">
-              <a href={it.url} target="_blank" rel="noreferrer" className="block">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={it.url}
-                  alt=""
-                  loading="lazy"
-                  className="aspect-[4/3] w-full bg-muted object-cover"
-                />
-              </a>
+            <Card
+              key={it.key}
+              className={cn(
+                "overflow-hidden",
+                selected.has(it.key) ? "ring-2 ring-champagne" : "",
+              )}
+            >
+              <div className="relative">
+                <a href={it.url} target="_blank" rel="noreferrer" className="block">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={it.url}
+                    alt=""
+                    loading="lazy"
+                    className="aspect-[4/3] w-full bg-muted object-cover"
+                  />
+                </a>
+                <div className="absolute left-2 top-2 grid h-6 w-6 place-items-center rounded-sm bg-background/80 shadow-sm backdrop-blur-sm">
+                  <Checkbox
+                    checked={selected.has(it.key)}
+                    onCheckedChange={() => toggleSelected(it.key)}
+                    disabled={bulkDeleting}
+                    aria-label="Select image"
+                  />
+                </div>
+              </div>
               <CardContent className="space-y-2 p-3">
                 <p className="truncate text-[11px] font-mono text-muted-foreground" title={it.key}>
                   {it.key}

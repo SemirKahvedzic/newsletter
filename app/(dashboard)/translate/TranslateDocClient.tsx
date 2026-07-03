@@ -23,6 +23,7 @@ import {
 import type { TonePreset } from "@prisma/client";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -100,6 +101,7 @@ export function TranslateDocClient({ tonePresets, savedDocs, styleGuide, canEdit
   const [savedSnapshot, setSavedSnapshot] = useState<string>("");
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [bulkDeleting, setBulkDeleting] = useState(false);
 
   function snapshotKey(): string {
     return JSON.stringify({ editedTitle, editedTranslation, seoTitle, seoDescription, abstract });
@@ -265,6 +267,29 @@ export function TranslateDocClient({ tonePresets, savedDocs, styleGuide, canEdit
       toast.error(err instanceof Error ? err.message : "Failed");
     } finally {
       setDeletingId(null);
+    }
+  }
+
+  async function bulkDeleteSaved(ids: string[]): Promise<void> {
+    if (ids.length === 0) return;
+    setBulkDeleting(true);
+    try {
+      const results = await Promise.allSettled(
+        ids.map((id) =>
+          fetch(`/api/translated-documents/${id}`, { method: "DELETE" }).then((res) => {
+            if (!res.ok) throw new Error();
+          }),
+        ),
+      );
+      const ok = results.filter((r) => r.status === "fulfilled").length;
+      const fail = results.length - ok;
+      // If the doc open in the editor was deleted, clear it.
+      if (savedId && ids.includes(savedId)) reset();
+      if (ok > 0) toast.success(`Deleted ${ok} document${ok === 1 ? "" : "s"}`);
+      if (fail > 0) toast.error(`${fail} could not be deleted`);
+      router.refresh();
+    } finally {
+      setBulkDeleting(false);
     }
   }
 
@@ -587,9 +612,11 @@ export function TranslateDocClient({ tonePresets, savedDocs, styleGuide, canEdit
         savedId={savedId}
         busy={busy}
         deletingId={deletingId}
+        bulkDeleting={bulkDeleting}
         onOpen={openSaved}
         onDownload={downloadSaved}
         onDelete={deleteSaved}
+        onBulkDelete={bulkDeleteSaved}
       />
     </div>
   );
@@ -602,24 +629,48 @@ function SavedDocsSection({
   savedId,
   busy,
   deletingId,
+  bulkDeleting,
   onOpen,
   onDownload,
   onDelete,
+  onBulkDelete,
 }: {
   savedDocs: SavedDoc[];
   savedId: string | null;
   busy: boolean;
   deletingId: string | null;
+  bulkDeleting: boolean;
   onOpen: (id: string) => void;
   onDownload: (id: string, filename: string) => void;
   onDelete: (id: string, title: string) => void;
+  onBulkDelete: (ids: string[]) => Promise<void>;
 }) {
   const [groupBy, setGroupBy] = useState<"date" | "newsletter">("date");
   const [page, setPage] = useState(1);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
 
   function switchGroupBy(next: "date" | "newsletter") {
     setGroupBy(next);
     setPage(1);
+  }
+
+  function toggleSelected(id: string) {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  async function bulkDelete() {
+    const ids = Array.from(selected);
+    if (ids.length === 0) return;
+    if (!confirm(`Delete ${ids.length} document${ids.length === 1 ? "" : "s"}? This cannot be undone.`)) {
+      return;
+    }
+    await onBulkDelete(ids);
+    setSelected(new Set());
   }
 
   const grouped = useMemo(() => {
@@ -651,6 +702,13 @@ function SavedDocsSection({
         savedId === d.id ? "bg-champagne/10" : "",
       )}
     >
+      <Checkbox
+        checked={selected.has(d.id)}
+        onCheckedChange={() => toggleSelected(d.id)}
+        disabled={!d.canDelete || bulkDeleting}
+        aria-label={d.canDelete ? `Select ${d.title}` : "You can only delete your own documents"}
+        title={d.canDelete ? undefined : "You can only delete your own documents"}
+      />
       <FileText className="h-4 w-4 text-muted-foreground" strokeWidth={1.5} />
       <div className="min-w-0 flex-1">
         <button
@@ -773,6 +831,32 @@ function SavedDocsSection({
   const pageDocs = savedDocs.slice(sliceStart, sliceEnd);
   const pageBlocks = newsletterBlocks.slice(sliceStart, sliceEnd);
 
+  // Bulk selection applies to what's visible on the current page. In newsletter
+  // view a doc can appear in several groups, so dedupe by id before counting.
+  const visibleDocs =
+    groupBy === "newsletter"
+      ? Array.from(
+          new Map(
+            pageBlocks
+              .flatMap((b) => (b.kind === "group" ? b.group.docs : b.docs))
+              .map((d) => [d.id, d] as const),
+          ).values(),
+        )
+      : pageDocs;
+  const selectableIds = visibleDocs.filter((d) => d.canDelete).map((d) => d.id);
+  const allSelectableSelected =
+    selectableIds.length > 0 && selectableIds.every((id) => selected.has(id));
+  const someSelected = selected.size > 0 && !allSelectableSelected;
+
+  function toggleAllVisible() {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (allSelectableSelected) selectableIds.forEach((id) => next.delete(id));
+      else selectableIds.forEach((id) => next.add(id));
+      return next;
+    });
+  }
+
   return (
     <section className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -805,6 +889,49 @@ function SavedDocsSection({
           </span>
         </div>
       </div>
+
+      {savedDocs.length > 0 && (selectableIds.length > 0 || selected.size > 0) ? (
+        <div className="flex items-center gap-3 rounded-md border bg-secondary/30 px-4 py-2">
+          <label className="flex items-center gap-2">
+            <Checkbox
+              checked={allSelectableSelected ? true : someSelected ? "indeterminate" : false}
+              onCheckedChange={toggleAllVisible}
+              disabled={selectableIds.length === 0 || bulkDeleting}
+              aria-label="Select all deletable documents on this page"
+            />
+            <span className="text-xs text-muted-foreground">
+              {selected.size > 0 ? `${selected.size} selected` : "Select all"}
+            </span>
+          </label>
+          {selected.size > 0 ? (
+            <>
+              <Button
+                size="sm"
+                variant="outline"
+                className="text-destructive hover:text-destructive"
+                onClick={bulkDelete}
+                disabled={bulkDeleting}
+              >
+                {bulkDeleting ? (
+                  <Loader2 className="mr-2 h-3 w-3 animate-spin" />
+                ) : (
+                  <Trash2 className="mr-2 h-3 w-3" />
+                )}
+                Delete {selected.size}
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                className="ml-auto"
+                onClick={() => setSelected(new Set())}
+                disabled={bulkDeleting}
+              >
+                <X className="mr-1 h-3 w-3" /> Clear
+              </Button>
+            </>
+          ) : null}
+        </div>
+      ) : null}
 
       {savedDocs.length === 0 ? (
         <Card>
