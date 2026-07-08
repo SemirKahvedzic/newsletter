@@ -25,14 +25,12 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import type { TonePreset } from "@prisma/client";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -131,14 +129,12 @@ const EMPTY_EDITOR: EditorState = {
 type ImagePickerTarget = { kind: "hero" } | { kind: "item"; index: number };
 
 type Props = {
-  tonePresets: TonePreset[];
   docs: TranslatedDoc[];
   savedNewsletters: SavedNewsletter[];
 };
 
-export function NewsletterClient({ tonePresets, docs, savedNewsletters }: Props) {
+export function NewsletterClient({ docs, savedNewsletters }: Props) {
   const router = useRouter();
-  const [tonePresetId, setTonePresetId] = useState<string | null>(null);
 
   // Picker state
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -205,7 +201,7 @@ export function NewsletterClient({ tonePresets, docs, savedNewsletters }: Props)
       const res = await fetch("/api/newsletters/generate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ documentIds: selectedIds, tonePresetId }),
+        body: JSON.stringify({ documentIds: selectedIds }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Generation failed");
@@ -258,7 +254,6 @@ export function NewsletterClient({ tonePresets, docs, savedNewsletters }: Props)
           introButtonText: editor.introButtonText.trim() || null,
           introButtonUrl: editor.introButtonUrl.trim() || null,
           footerHtml: editor.footerHtml.trim() || null,
-          tonePresetId,
           items: editor.items,
         }),
       });
@@ -316,7 +311,7 @@ export function NewsletterClient({ tonePresets, docs, savedNewsletters }: Props)
       const res = await fetch("/api/newsletters/generate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ documentIds: selectedIds, tonePresetId }),
+        body: JSON.stringify({ documentIds: selectedIds }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Generation failed");
@@ -521,9 +516,6 @@ export function NewsletterClient({ tonePresets, docs, savedNewsletters }: Props)
         <PickerView
           docs={docs}
           selectedIds={selectedIds}
-          tonePresets={tonePresets}
-          tonePresetId={tonePresetId}
-          setTonePresetId={setTonePresetId}
           onToggle={toggle}
           onMove={moveSelected}
           onGenerate={generate}
@@ -729,9 +721,6 @@ export function NewsletterClient({ tonePresets, docs, savedNewsletters }: Props)
 function PickerView({
   docs,
   selectedIds,
-  tonePresets,
-  tonePresetId,
-  setTonePresetId,
   onToggle,
   onMove,
   onGenerate,
@@ -739,9 +728,6 @@ function PickerView({
 }: {
   docs: TranslatedDoc[];
   selectedIds: string[];
-  tonePresets: TonePreset[];
-  tonePresetId: string | null;
-  setTonePresetId: (id: string | null) => void;
   onToggle: (id: string) => void;
   onMove: (id: string, direction: -1 | 1) => void;
   onGenerate: () => void;
@@ -790,33 +776,6 @@ function PickerView({
               </Button>
             </div>
           </div>
-
-          {tonePresets.length > 1 ? (
-            <div className="grid items-end gap-3 sm:grid-cols-[1fr_220px]">
-              <div>
-                <Label>Voice (optional)</Label>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Tone preset for the intro and per-story copy.
-                </p>
-              </div>
-              <Select
-                value={tonePresetId ?? "__default__"}
-                onValueChange={(v) => setTonePresetId(v === "__default__" ? null : v)}
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="__default__">House default</SelectItem>
-                  {tonePresets.map((p) => (
-                    <SelectItem key={p.id} value={p.id}>
-                      {p.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          ) : null}
         </CardContent>
       </Card>
 

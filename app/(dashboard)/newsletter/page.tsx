@@ -7,8 +7,7 @@ export default async function NewsletterPage() {
   const session = await auth();
   if (!session?.user) redirect("/login");
 
-  const [tonePresets, docs, newsletters] = await Promise.all([
-    db.tonePreset.findMany({ orderBy: { isDefault: "desc" } }),
+  const [docs, newsletters] = await Promise.all([
     db.translatedDocument.findMany({
       orderBy: { updatedAt: "desc" },
       select: {
@@ -70,7 +69,7 @@ export default async function NewsletterPage() {
           Pick five translated stories, generate the weekly template, and ship it as a ready-to-send HTML email.
         </p>
       </header>
-      <NewsletterClient tonePresets={tonePresets} docs={availableDocs} savedNewsletters={saved} />
+      <NewsletterClient docs={availableDocs} savedNewsletters={saved} />
     </div>
   );
 }
