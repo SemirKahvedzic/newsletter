@@ -145,11 +145,11 @@ const ABSTRACT_LIMIT = 150;
 const SEO_TITLE_LIMIT = 65;
 const SEO_DESCRIPTION_LIMIT = 165;
 const NEWSLETTER_META_TITLE_LIMIT = 70;
-const NEWSLETTER_META_SUMMARY_LIMIT = 180;
+const NEWSLETTER_META_SUMMARY_LIMIT = 280;
 
 /**
  * Generate SEO title, SEO description, a ≤150-char abstract, plus the newsletter
- * title and ≤180-char newsletter summary for an English article body. One Claude
+ * title and ≤280-char newsletter summary for an English article body. One Claude
  * call returning JSON. The newsletter fields are the "newsletter dio" pulled
  * verbatim into a newsletter item when this doc is picked for an issue.
  *

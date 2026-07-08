@@ -7,7 +7,7 @@ Field rules:
 - "seoDescription": 140–160 characters. Reads as a Google snippet. Single sentence preferred. Concrete detail. Sentence case.
 - "abstract": MAXIMUM 150 characters, HARD LIMIT. Editorial one-line hook. Evocative, not SEO-keyword-stuffed. May use a dash or comma. Sentence case.
 - "newsletterTitle": the headline for this story's slot in the weekly newsletter. Refined, TITLE CASE, MAXIMUM 70 characters. May differ from the SEO title if a tighter, more inviting framing serves the email.
-- "newsletterSummary": MAXIMUM 180 characters, HARD LIMIT. 1–2 sentences that make the reader want to click through. Concrete detail over adjective. Sentence case. No clickbait, no exclamation marks.
+- "newsletterSummary": MAXIMUM 280 characters, HARD LIMIT. 2–3 sentences that make the reader want to click through. Concrete detail over adjective. Sentence case. No clickbait, no exclamation marks.
 
 Editorial style rules are provided below and apply to every field. In particular:
 - Apply the TITLE-CASE RULES to BOTH "seoTitle" and "newsletterTitle" — capitalise them exactly as those rules require.

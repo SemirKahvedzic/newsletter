@@ -89,7 +89,7 @@ const LIMITS = {
   seoDescription: 160,
   abstract: 150,
   newsletterTitle: 70,
-  newsletterSummary: 180,
+  newsletterSummary: 280,
 } as const;
 
 export function TranslateDocClient({ tonePresets, savedDocs, styleGuide, canEditStyleGuide }: Props) {
@@ -604,7 +604,7 @@ export function TranslateDocClient({ tonePresets, savedDocs, styleGuide, canEdit
               </div>
 
               <CharField label="Newsletter title" hint="Headline for this story's slot in the email. Title Case." limit={LIMITS.newsletterTitle} value={newsletterTitle} onChange={setNewsletterTitle} />
-              <CharField label="Newsletter summary" hint="Short hook that makes the reader click through. Hard limit 180." limit={LIMITS.newsletterSummary} value={newsletterSummary} onChange={setNewsletterSummary} multiline />
+              <CharField label="Newsletter summary" hint="Short hook that makes the reader click through. Hard limit 280." limit={LIMITS.newsletterSummary} value={newsletterSummary} onChange={setNewsletterSummary} multiline />
             </CardContent>
           </Card>
 

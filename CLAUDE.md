@@ -67,7 +67,7 @@ prisma/                     # schema.prisma, seed.ts, migrations
 ## Domain model (Prisma)
 
 - **Story / StoryImage** — full editorial pipeline with `StoryStatus` state machine (DRAFT → TRANSLATING → … → PUBLISHED) synced to Contentful; `AIGeneration` logs every Claude call (tokens, cost, duration).
-- **TranslatedDocument** — output of the `/translate` tool (Italian→English + SEO title/description/abstract + a "newsletter dio": `newsletterTitle` and ≤180-char `newsletterSummary`, all produced in one `generateSeoMeta` call at translation time). Documents are **shared** — anyone can edit; `owner` is attribution only.
+- **TranslatedDocument** — output of the `/translate` tool (Italian→English + SEO title/description/abstract + a "newsletter dio": `newsletterTitle` and ≤280-char `newsletterSummary`, all produced in one `generateSeoMeta` call at translation time). Documents are **shared** — anyone can edit; `owner` is attribution only.
 - **Newsletter / NewsletterItem** — an issue built from exactly 5 translated docs. Per-item title + summary are **pulled verbatim** from each doc's newsletter fields (see `/api/newsletters/generate`); only the issue intro is AI-generated at build time (`generateNewsletterIntro`). Rendered to HTML by `lib/services/newsletter-html.service.ts`. Review flow: `NewsletterComment` (anchored to a text field, admin or guest via preview link), `NewsletterPreviewLink` (tokened public link), `NewsletterCommentApplyLog` (audit of applied suggestions).
 - **SocialPost** — per-document LinkedIn/Instagram/Facebook copy; each platform nullable; images stored as JSON `{key,url}`.
 - **StoryFolder / StoryFile** — plain file-bundle stories in Vercel Blob (4 MB/file limit; uploaded one-by-one).
