@@ -8,8 +8,8 @@ import { TRANSLATE_RAW_SYSTEM, buildTranslateRawUserMessage } from "@/lib/prompt
 import { SEO_META_SYSTEM, buildSeoMetaUserMessage } from "@/lib/prompts/seoMeta";
 import { getStyleGuide } from "@/lib/prompts/styleGuide";
 import {
-  NEWSLETTER_SYSTEM,
-  buildNewsletterUserMessage,
+  NEWSLETTER_INTRO_SYSTEM,
+  buildNewsletterIntroUserMessage,
   type NewsletterSourceArticle,
 } from "@/lib/prompts/newsletter";
 import {
@@ -137,15 +137,21 @@ export type SeoMetaResult = {
   seoTitle: string;
   seoDescription: string;
   abstract: string;
+  newsletterTitle: string;
+  newsletterSummary: string;
 };
 
 const ABSTRACT_LIMIT = 150;
 const SEO_TITLE_LIMIT = 65;
 const SEO_DESCRIPTION_LIMIT = 165;
+const NEWSLETTER_META_TITLE_LIMIT = 70;
+const NEWSLETTER_META_SUMMARY_LIMIT = 180;
 
 /**
- * Generate SEO title, SEO description, and a ≤150-char abstract for an English
- * article body. One Claude call returning JSON.
+ * Generate SEO title, SEO description, a ≤150-char abstract, plus the newsletter
+ * title and ≤180-char newsletter summary for an English article body. One Claude
+ * call returning JSON. The newsletter fields are the "newsletter dio" pulled
+ * verbatim into a newsletter item when this doc is picked for an issue.
  *
  * If Claude exceeds a limit we trim at the last word boundary as a safety net
  * — better to ship a slightly shorter line than break downstream consumers.
@@ -161,7 +167,7 @@ export async function generateSeoMeta(input: {
   const { text } = await callClaude({
     systemPrompt: system,
     userMessage: buildSeoMetaUserMessage(input),
-    maxTokens: 600,
+    maxTokens: 800,
     type: AIGenerationType.SEO_META,
     storyId: input.storyId,
     tonePresetName: tone.name,
@@ -172,61 +178,41 @@ export async function generateSeoMeta(input: {
     seoTitle: clampLine(raw.seoTitle, SEO_TITLE_LIMIT),
     seoDescription: clampLine(raw.seoDescription, SEO_DESCRIPTION_LIMIT),
     abstract: clampLine(raw.abstract, ABSTRACT_LIMIT),
+    newsletterTitle: clampLine(raw.newsletterTitle, NEWSLETTER_META_TITLE_LIMIT),
+    newsletterSummary: clampLine(raw.newsletterSummary, NEWSLETTER_META_SUMMARY_LIMIT),
   };
 }
 
 // ────────────────────────────────────────────────────────────────────────
-// Newsletter template generation
+// Newsletter intro generation
 // ────────────────────────────────────────────────────────────────────────
+// Per-story copy (title + summary) is created during translation and pulled
+// verbatim into each item; the only thing generated at build time is the intro.
 
 const NEWSLETTER_INTRO_LIMIT = 500;
-const NEWSLETTER_TITLE_LIMIT = 70;
-const NEWSLETTER_SUMMARY_LIMIT = 280;
-const NEWSLETTER_BUTTON_LIMIT = 25;
 
-export type NewsletterItemResult = {
-  title: string;
-  summary: string;
-  buttonText: string;
-};
-
-export type NewsletterTemplateResult = {
-  intro: string;
-  items: NewsletterItemResult[];
-};
-
-export async function generateNewsletterTemplate(input: {
+export async function generateNewsletterIntro(input: {
   articles: NewsletterSourceArticle[];
   tonePresetId?: string | null;
-}): Promise<NewsletterTemplateResult> {
+}): Promise<{ intro: string }> {
   if (input.articles.length !== 5) {
     throw new Error(`Newsletter requires exactly 5 articles; received ${input.articles.length}.`);
   }
 
   const [tone, style] = await Promise.all([getTonePrompt(input.tonePresetId), getStyleGuide()]);
-  const system = `${NEWSLETTER_SYSTEM}\n\n${style.titleCaseRules}\n\n${style.bodyRules}\n\nTONE PRESET — ${tone.name}:\n${tone.systemPrompt}`;
+  const system = `${NEWSLETTER_INTRO_SYSTEM}\n\n${style.bodyRules}\n\nTONE PRESET — ${tone.name}:\n${tone.systemPrompt}`;
 
   const { text } = await callClaude({
     systemPrompt: system,
-    userMessage: buildNewsletterUserMessage(input.articles),
-    maxTokens: 1800,
+    userMessage: buildNewsletterIntroUserMessage(input.articles),
+    maxTokens: 500,
     type: AIGenerationType.INTRO,
     tonePresetName: tone.name,
     expectJson: true,
   });
 
-  const raw = parseJson<NewsletterTemplateResult>(text);
-  if (!Array.isArray(raw.items) || raw.items.length !== 5) {
-    throw new Error("Model returned a newsletter without exactly five items.");
-  }
-  return {
-    intro: clampLine(raw.intro, NEWSLETTER_INTRO_LIMIT),
-    items: raw.items.map((it) => ({
-      title: clampLine(it.title, NEWSLETTER_TITLE_LIMIT),
-      summary: clampLine(it.summary, NEWSLETTER_SUMMARY_LIMIT),
-      buttonText: clampLine(it.buttonText, NEWSLETTER_BUTTON_LIMIT),
-    })),
-  };
+  const raw = parseJson<{ intro: string }>(text);
+  return { intro: clampLine(raw.intro, NEWSLETTER_INTRO_LIMIT) };
 }
 
 // ────────────────────────────────────────────────────────────────────────

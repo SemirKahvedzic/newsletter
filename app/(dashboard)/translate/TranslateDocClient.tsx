@@ -38,7 +38,13 @@ import {
 import { cn, formatDate, truncate } from "@/lib/utils";
 import { StyleRulesDialog, type StyleGuideRules } from "./StyleRulesDialog";
 
-type Seo = { seoTitle: string; seoDescription: string; abstract: string };
+type Seo = {
+  seoTitle: string;
+  seoDescription: string;
+  abstract: string;
+  newsletterTitle: string;
+  newsletterSummary: string;
+};
 
 type Result = {
   filename: string;
@@ -82,6 +88,8 @@ const LIMITS = {
   seoTitle: 60,
   seoDescription: 160,
   abstract: 150,
+  newsletterTitle: 70,
+  newsletterSummary: 180,
 } as const;
 
 export function TranslateDocClient({ tonePresets, savedDocs, styleGuide, canEditStyleGuide }: Props) {
@@ -96,6 +104,8 @@ export function TranslateDocClient({ tonePresets, savedDocs, styleGuide, canEdit
   const [seoTitle, setSeoTitle] = useState("");
   const [seoDescription, setSeoDescription] = useState("");
   const [abstract, setAbstract] = useState("");
+  const [newsletterTitle, setNewsletterTitle] = useState("");
+  const [newsletterSummary, setNewsletterSummary] = useState("");
   const [tonePresetId, setTonePresetId] = useState<string | null>(null);
   const [savedId, setSavedId] = useState<string | null>(null);
   const [savedSnapshot, setSavedSnapshot] = useState<string>("");
@@ -104,7 +114,15 @@ export function TranslateDocClient({ tonePresets, savedDocs, styleGuide, canEdit
   const [bulkDeleting, setBulkDeleting] = useState(false);
 
   function snapshotKey(): string {
-    return JSON.stringify({ editedTitle, editedTranslation, seoTitle, seoDescription, abstract });
+    return JSON.stringify({
+      editedTitle,
+      editedTranslation,
+      seoTitle,
+      seoDescription,
+      abstract,
+      newsletterTitle,
+      newsletterSummary,
+    });
   }
   const dirty = savedId !== null && snapshotKey() !== savedSnapshot;
 
@@ -123,6 +141,8 @@ export function TranslateDocClient({ tonePresets, savedDocs, styleGuide, canEdit
           seoTitle: seo.seoTitle || null,
           seoDescription: seo.seoDescription || null,
           abstract: seo.abstract || null,
+          newsletterTitle: seo.newsletterTitle || null,
+          newsletterSummary: seo.newsletterSummary || null,
           tonePresetId,
         }),
       });
@@ -136,6 +156,8 @@ export function TranslateDocClient({ tonePresets, savedDocs, styleGuide, canEdit
           seoTitle: seo.seoTitle,
           seoDescription: seo.seoDescription,
           abstract: seo.abstract,
+          newsletterTitle: seo.newsletterTitle,
+          newsletterSummary: seo.newsletterSummary,
         })
       );
       router.refresh();
@@ -163,6 +185,8 @@ export function TranslateDocClient({ tonePresets, savedDocs, styleGuide, canEdit
       setSeoTitle(r.seo.seoTitle);
       setSeoDescription(r.seo.seoDescription);
       setAbstract(r.seo.abstract);
+      setNewsletterTitle(r.seo.newsletterTitle);
+      setNewsletterSummary(r.seo.newsletterSummary);
 
       // Auto-save so a navigation away doesn't lose work
       await persist(r, { initialTitle, initialSeo: r.seo });
@@ -194,6 +218,8 @@ export function TranslateDocClient({ tonePresets, savedDocs, styleGuide, canEdit
           seoTitle: seoTitle || null,
           seoDescription: seoDescription || null,
           abstract: abstract || null,
+          newsletterTitle: newsletterTitle || null,
+          newsletterSummary: newsletterSummary || null,
         }),
       });
       const data = await res.json();
@@ -223,6 +249,8 @@ export function TranslateDocClient({ tonePresets, savedDocs, styleGuide, canEdit
           seoTitle: d.seoTitle ?? "",
           seoDescription: d.seoDescription ?? "",
           abstract: d.abstract ?? "",
+          newsletterTitle: d.newsletterTitle ?? "",
+          newsletterSummary: d.newsletterSummary ?? "",
         },
         sizes: { originalChars: d.originalChars, translatedChars: d.translatedChars },
       };
@@ -232,6 +260,8 @@ export function TranslateDocClient({ tonePresets, savedDocs, styleGuide, canEdit
       setSeoTitle(d.seoTitle ?? "");
       setSeoDescription(d.seoDescription ?? "");
       setAbstract(d.abstract ?? "");
+      setNewsletterTitle(d.newsletterTitle ?? "");
+      setNewsletterSummary(d.newsletterSummary ?? "");
       setSavedId(d.id);
       setSavedSnapshot(
         JSON.stringify({
@@ -240,6 +270,8 @@ export function TranslateDocClient({ tonePresets, savedDocs, styleGuide, canEdit
           seoTitle: d.seoTitle ?? "",
           seoDescription: d.seoDescription ?? "",
           abstract: d.abstract ?? "",
+          newsletterTitle: d.newsletterTitle ?? "",
+          newsletterSummary: d.newsletterSummary ?? "",
         })
       );
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -329,6 +361,8 @@ export function TranslateDocClient({ tonePresets, savedDocs, styleGuide, canEdit
       setSeoTitle(data.seo.seoTitle);
       setSeoDescription(data.seo.seoDescription);
       setAbstract(data.seo.abstract);
+      setNewsletterTitle(data.seo.newsletterTitle);
+      setNewsletterSummary(data.seo.newsletterSummary);
       toast.success("Regenerated");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed");
@@ -380,7 +414,9 @@ export function TranslateDocClient({ tonePresets, savedDocs, styleGuide, canEdit
         `${editedTitle}\n\n` +
         `SEO TITLE: ${seoTitle}\n` +
         `SEO DESCRIPTION: ${seoDescription}\n` +
-        `ABSTRACT: ${abstract}\n\n` +
+        `ABSTRACT: ${abstract}\n` +
+        `NEWSLETTER TITLE: ${newsletterTitle}\n` +
+        `NEWSLETTER SUMMARY: ${newsletterSummary}\n\n` +
         editedTranslation;
       await navigator.clipboard.writeText(payload);
       toast.success("Copied to clipboard");
@@ -396,6 +432,8 @@ export function TranslateDocClient({ tonePresets, savedDocs, styleGuide, canEdit
     setSeoTitle("");
     setSeoDescription("");
     setAbstract("");
+    setNewsletterTitle("");
+    setNewsletterSummary("");
     setSavedId(null);
     setSavedSnapshot("");
   }
@@ -539,7 +577,7 @@ export function TranslateDocClient({ tonePresets, savedDocs, styleGuide, canEdit
                   ) : (
                     <RefreshCw className="mr-2 h-3 w-3" />
                   )}
-                  Regenerate SEO + abstract
+                  Regenerate SEO + newsletter
                 </Button>
               </div>
 
@@ -551,6 +589,22 @@ export function TranslateDocClient({ tonePresets, savedDocs, styleGuide, canEdit
               <CharField label="SEO title" hint="Shown in Google's blue link. Keep under ~60 chars." limit={LIMITS.seoTitle} value={seoTitle} onChange={setSeoTitle} />
               <CharField label="SEO description" hint="Snippet under the link in search results. ~150–160 chars." limit={LIMITS.seoDescription} value={seoDescription} onChange={setSeoDescription} multiline />
               <CharField label="Abstract" hint="Editorial hook for cards and previews. Hard limit 150." limit={LIMITS.abstract} value={abstract} onChange={setAbstract} multiline />
+            </CardContent>
+          </Card>
+
+          {/* Newsletter copy — created here during translation, pulled verbatim
+              into a newsletter item when this story is picked for an issue. */}
+          <Card>
+            <CardContent className="space-y-4 pt-6">
+              <div>
+                <p className="eyebrow">Newsletter</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Title and summary used when this story goes into a newsletter issue. Pulled straight from here — no separate generation on the Newsletter page.
+                </p>
+              </div>
+
+              <CharField label="Newsletter title" hint="Headline for this story's slot in the email. Title Case." limit={LIMITS.newsletterTitle} value={newsletterTitle} onChange={setNewsletterTitle} />
+              <CharField label="Newsletter summary" hint="Short hook that makes the reader click through. Hard limit 180." limit={LIMITS.newsletterSummary} value={newsletterSummary} onChange={setNewsletterSummary} multiline />
             </CardContent>
           </Card>
 

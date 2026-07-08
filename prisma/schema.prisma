@@ -292,6 +292,10 @@ model TranslatedDocument {
   seoTitle        String?
   seoDescription  String?
   abstract        String?
+  // "Newsletter dio" — generated during translation (below the SEO fields) and
+  // pulled verbatim into a newsletter item when this doc is picked for an issue.
+  newsletterTitle   String? @db.Text
+  newsletterSummary String? @db.Text
   originalChars   Int              @default(0)
   translatedChars Int              @default(0)
   tonePresetId    String?

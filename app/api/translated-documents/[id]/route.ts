@@ -12,6 +12,8 @@ const patchSchema = z.object({
   seoTitle: z.string().nullable().optional(),
   seoDescription: z.string().nullable().optional(),
   abstract: z.string().nullable().optional(),
+  newsletterTitle: z.string().nullable().optional(),
+  newsletterSummary: z.string().nullable().optional(),
 });
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {

@@ -14,6 +14,8 @@ const createSchema = z.object({
   seoTitle: z.string().nullable().optional(),
   seoDescription: z.string().nullable().optional(),
   abstract: z.string().nullable().optional(),
+  newsletterTitle: z.string().nullable().optional(),
+  newsletterSummary: z.string().nullable().optional(),
   tonePresetId: z.string().nullable().optional(),
 });
 
@@ -62,6 +64,8 @@ export async function POST(req: NextRequest) {
         seoTitle: input.seoTitle ?? null,
         seoDescription: input.seoDescription ?? null,
         abstract: input.abstract ?? null,
+        newsletterTitle: input.newsletterTitle ?? null,
+        newsletterSummary: input.newsletterSummary ?? null,
         originalChars: input.originalText.length,
         translatedChars: input.translatedText.length,
         tonePresetId: input.tonePresetId ?? null,
