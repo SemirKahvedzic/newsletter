@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { SocialClient, type SavedSocialPost, type TranslatedDoc } from "./SocialClient";
+import { StyleCheck } from "./StyleCheck";
 
 export default async function SocialPage() {
   const session = await auth();
@@ -77,6 +78,7 @@ export default async function SocialPage() {
         </p>
       </header>
       <SocialClient tonePresets={tonePresets} docs={availableDocs} savedPosts={saved} />
+      <StyleCheck />
     </div>
   );
 }

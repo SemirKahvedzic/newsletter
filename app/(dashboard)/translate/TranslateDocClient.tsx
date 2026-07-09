@@ -7,6 +7,7 @@ import {
   ArrowLeft,
   ArrowRight,
   Calendar,
+  Check,
   Copy,
   Download,
   FileText,
@@ -225,6 +226,43 @@ export function TranslateDocClient({ tonePresets, savedDocs, styleGuide, canEdit
     setDragging(false);
     const file = e.dataTransfer.files?.[0];
     if (file) handleFile(file);
+  }
+
+  // Manual first save — used when the auto-save after translation didn't run
+  // or failed (so there is no savedId yet). Saves the current edited state.
+  async function saveNow() {
+    if (!result || savedId) return;
+    setSaving(true);
+    try {
+      const res = await fetch("/api/translated-documents", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          filename: result.filename,
+          title: editedTitle.trim() || deriveTitle(result.filename, editedTranslation),
+          originalText: result.originalText,
+          translatedText: editedTranslation,
+          seoTitle: seoTitle || null,
+          seoDescription: seoDescription || null,
+          abstract: abstract || null,
+          newsletterTitle: newsletterTitle || null,
+          newsletterSummary: newsletterSummary || null,
+          socialText: socialText || null,
+          socialHashtags: socialHashtags || null,
+          tonePresetId,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "Save failed");
+      setSavedId(data.doc.id);
+      setSavedSnapshot(snapshotKey());
+      toast.success("Saved");
+      router.refresh();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Save failed");
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function saveChanges() {
@@ -609,12 +647,25 @@ export function TranslateDocClient({ tonePresets, savedDocs, styleGuide, canEdit
               </div>
             </div>
             <div className="flex items-center gap-2">
-              {savedId && dirty ? (
+              {!savedId ? (
+                <Button variant="outline" size="sm" onClick={saveNow} disabled={saving} title="Save">
+                  {saving ? <Loader2 className="h-3 w-3 animate-spin sm:mr-2" /> : <Save className="h-3 w-3 sm:mr-2" />}
+                  <span className="hidden sm:inline">Save</span>
+                </Button>
+              ) : dirty ? (
                 <Button variant="outline" size="sm" onClick={saveChanges} disabled={saving} title="Save changes">
                   {saving ? <Loader2 className="h-3 w-3 animate-spin sm:mr-2" /> : <Save className="h-3 w-3 sm:mr-2" />}
                   <span className="hidden sm:inline">Save changes</span>
                 </Button>
-              ) : null}
+              ) : (
+                <span
+                  className="inline-flex items-center gap-1 text-xs text-muted-foreground"
+                  title="Saved automatically"
+                >
+                  <Check className="h-3 w-3 text-emerald-600 dark:text-emerald-500" />
+                  <span className="hidden sm:inline">Saved</span>
+                </span>
+              )}
               <Button variant="ghost" size="sm" onClick={copyToClipboard} title="Copy all">
                 <Copy className="h-3 w-3 sm:mr-2" />
                 <span className="hidden sm:inline">Copy all</span>

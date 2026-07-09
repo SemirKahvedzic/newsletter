@@ -19,6 +19,7 @@ import {
   buildSocialTextUserMessage,
   type SocialPlatform,
 } from "@/lib/prompts/social";
+import { STYLE_CHECK_SYSTEM, buildStyleCheckUserMessage } from "@/lib/prompts/styleCheck";
 
 const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
 
@@ -314,6 +315,55 @@ export async function generateSocialText(input: {
       .filter(Boolean)
       .map((t) => (t.startsWith("#") ? t : `#${t}`))
       .map((t) => t.replace(/\s+/g, "")),
+  };
+}
+
+// ────────────────────────────────────────────────────────────────────────
+// Style-guide compliance check
+// ────────────────────────────────────────────────────────────────────────
+// Paste any English text and verify it against the editorial Style Guide
+// (body + title-case rules). Returns a verdict, the specific violations, and
+// a corrected version. Read-only — nothing is persisted.
+
+export type StyleCheckIssue = {
+  quote: string;
+  problem: string;
+  rule: string;
+};
+
+export type StyleCheckResult = {
+  compliant: boolean;
+  issues: StyleCheckIssue[];
+  corrected: string;
+};
+
+export async function checkStyleCompliance(input: { text: string }): Promise<StyleCheckResult> {
+  const style = await getStyleGuide();
+  const system = `${STYLE_CHECK_SYSTEM}\n\nTITLE-CASE RULES:\n${style.titleCaseRules}\n\nBODY STYLE RULES:\n${style.bodyRules}`;
+
+  const { text } = await callClaude({
+    systemPrompt: system,
+    userMessage: buildStyleCheckUserMessage(input.text),
+    maxTokens: 2000,
+    type: AIGenerationType.SUMMARY,
+    expectJson: true,
+  });
+
+  const raw = parseJson<Partial<StyleCheckResult>>(text);
+  const issues = Array.isArray(raw.issues)
+    ? raw.issues
+        .filter((i): i is StyleCheckIssue => Boolean(i) && typeof i === "object")
+        .map((i) => ({
+          quote: String(i.quote ?? "").trim(),
+          problem: String(i.problem ?? "").trim(),
+          rule: String(i.rule ?? "").trim(),
+        }))
+        .filter((i) => i.problem.length > 0)
+    : [];
+  return {
+    compliant: Boolean(raw.compliant) && issues.length === 0,
+    issues,
+    corrected: typeof raw.corrected === "string" && raw.corrected.trim() ? raw.corrected : input.text,
   };
 }
 
