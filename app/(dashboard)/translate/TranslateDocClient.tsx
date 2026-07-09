@@ -39,6 +39,7 @@ import { cn, formatDate, truncate } from "@/lib/utils";
 import { StyleRulesDialog, type StyleGuideRules } from "./StyleRulesDialog";
 
 type Seo = {
+  title: string;
   seoTitle: string;
   seoDescription: string;
   abstract: string;
@@ -46,11 +47,17 @@ type Seo = {
   newsletterSummary: string;
 };
 
+type Social = {
+  text: string;
+  hashtags: string[];
+};
+
 type Result = {
   filename: string;
   originalText: string;
   translatedText: string;
   seo: Seo;
+  social: Social;
   sizes: { originalChars: number; translatedChars: number };
 };
 
@@ -90,6 +97,7 @@ const LIMITS = {
   abstract: 150,
   newsletterTitle: 70,
   newsletterSummary: 280,
+  socialText: 200,
 } as const;
 
 export function TranslateDocClient({ tonePresets, savedDocs, styleGuide, canEditStyleGuide }: Props) {
@@ -98,6 +106,7 @@ export function TranslateDocClient({ tonePresets, savedDocs, styleGuide, canEdit
   const [dragging, setDragging] = useState(false);
   const [busy, setBusy] = useState(false);
   const [regenerating, setRegenerating] = useState(false);
+  const [regeneratingSocial, setRegeneratingSocial] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
   const [editedTitle, setEditedTitle] = useState("");
   const [editedTranslation, setEditedTranslation] = useState("");
@@ -106,6 +115,8 @@ export function TranslateDocClient({ tonePresets, savedDocs, styleGuide, canEdit
   const [abstract, setAbstract] = useState("");
   const [newsletterTitle, setNewsletterTitle] = useState("");
   const [newsletterSummary, setNewsletterSummary] = useState("");
+  const [socialText, setSocialText] = useState("");
+  const [socialHashtags, setSocialHashtags] = useState("");
   const [tonePresetId, setTonePresetId] = useState<string | null>(null);
   const [savedId, setSavedId] = useState<string | null>(null);
   const [savedSnapshot, setSavedSnapshot] = useState<string>("");
@@ -122,13 +133,18 @@ export function TranslateDocClient({ tonePresets, savedDocs, styleGuide, canEdit
       abstract,
       newsletterTitle,
       newsletterSummary,
+      socialText,
+      socialHashtags,
     });
   }
   const dirty = savedId !== null && snapshotKey() !== savedSnapshot;
 
   async function persist(initial: Result, options?: { initialTitle?: string; initialSeo?: Seo }) {
-    const title = options?.initialTitle ?? deriveTitle(initial.filename, initial.translatedText);
     const seo = options?.initialSeo ?? initial.seo;
+    const title =
+      options?.initialTitle ?? (seo.title?.trim() || deriveTitle(initial.filename, initial.translatedText));
+    const socialTextValue = initial.social?.text ?? "";
+    const socialHashtagsValue = initial.social?.hashtags?.join(" ") ?? "";
     try {
       const res = await fetch("/api/translated-documents", {
         method: "POST",
@@ -143,6 +159,8 @@ export function TranslateDocClient({ tonePresets, savedDocs, styleGuide, canEdit
           abstract: seo.abstract || null,
           newsletterTitle: seo.newsletterTitle || null,
           newsletterSummary: seo.newsletterSummary || null,
+          socialText: socialTextValue || null,
+          socialHashtags: socialHashtagsValue || null,
           tonePresetId,
         }),
       });
@@ -158,6 +176,8 @@ export function TranslateDocClient({ tonePresets, savedDocs, styleGuide, canEdit
           abstract: seo.abstract,
           newsletterTitle: seo.newsletterTitle,
           newsletterSummary: seo.newsletterSummary,
+          socialText: socialTextValue,
+          socialHashtags: socialHashtagsValue,
         })
       );
       router.refresh();
@@ -178,7 +198,7 @@ export function TranslateDocClient({ tonePresets, savedDocs, styleGuide, canEdit
       if (!res.ok) throw new Error(data.error ?? "Translation failed");
 
       const r = data as Result;
-      const initialTitle = deriveTitle(r.filename, r.translatedText);
+      const initialTitle = r.seo.title?.trim() || deriveTitle(r.filename, r.translatedText);
       setResult(r);
       setEditedTranslation(r.translatedText);
       setEditedTitle(initialTitle);
@@ -187,6 +207,8 @@ export function TranslateDocClient({ tonePresets, savedDocs, styleGuide, canEdit
       setAbstract(r.seo.abstract);
       setNewsletterTitle(r.seo.newsletterTitle);
       setNewsletterSummary(r.seo.newsletterSummary);
+      setSocialText(r.social?.text ?? "");
+      setSocialHashtags(r.social?.hashtags?.join(" ") ?? "");
 
       // Auto-save so a navigation away doesn't lose work
       await persist(r, { initialTitle, initialSeo: r.seo });
@@ -220,6 +242,8 @@ export function TranslateDocClient({ tonePresets, savedDocs, styleGuide, canEdit
           abstract: abstract || null,
           newsletterTitle: newsletterTitle || null,
           newsletterSummary: newsletterSummary || null,
+          socialText: socialText || null,
+          socialHashtags: socialHashtags || null,
         }),
       });
       const data = await res.json();
@@ -241,16 +265,22 @@ export function TranslateDocClient({ tonePresets, savedDocs, styleGuide, canEdit
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Failed");
       const d = data.doc;
+      const socialHashtagsValue = d.socialHashtags ?? "";
       const r: Result = {
         filename: d.filename,
         originalText: d.originalText,
         translatedText: d.translatedText,
         seo: {
+          title: d.title ?? "",
           seoTitle: d.seoTitle ?? "",
           seoDescription: d.seoDescription ?? "",
           abstract: d.abstract ?? "",
           newsletterTitle: d.newsletterTitle ?? "",
           newsletterSummary: d.newsletterSummary ?? "",
+        },
+        social: {
+          text: d.socialText ?? "",
+          hashtags: socialHashtagsValue.split(/\s+/).filter(Boolean),
         },
         sizes: { originalChars: d.originalChars, translatedChars: d.translatedChars },
       };
@@ -262,6 +292,8 @@ export function TranslateDocClient({ tonePresets, savedDocs, styleGuide, canEdit
       setAbstract(d.abstract ?? "");
       setNewsletterTitle(d.newsletterTitle ?? "");
       setNewsletterSummary(d.newsletterSummary ?? "");
+      setSocialText(d.socialText ?? "");
+      setSocialHashtags(socialHashtagsValue);
       setSavedId(d.id);
       setSavedSnapshot(
         JSON.stringify({
@@ -272,6 +304,8 @@ export function TranslateDocClient({ tonePresets, savedDocs, styleGuide, canEdit
           abstract: d.abstract ?? "",
           newsletterTitle: d.newsletterTitle ?? "",
           newsletterSummary: d.newsletterSummary ?? "",
+          socialText: d.socialText ?? "",
+          socialHashtags: socialHashtagsValue,
         })
       );
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -358,6 +392,7 @@ export function TranslateDocClient({ tonePresets, savedDocs, styleGuide, canEdit
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Failed");
+      if (data.seo.title) setEditedTitle(data.seo.title);
       setSeoTitle(data.seo.seoTitle);
       setSeoDescription(data.seo.seoDescription);
       setAbstract(data.seo.abstract);
@@ -368,6 +403,31 @@ export function TranslateDocClient({ tonePresets, savedDocs, styleGuide, canEdit
       toast.error(err instanceof Error ? err.message : "Failed");
     } finally {
       setRegenerating(false);
+    }
+  }
+
+  async function regenerateSocial() {
+    if (!result) return;
+    setRegeneratingSocial(true);
+    try {
+      const res = await fetch("/api/translate-document/social", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          titleEn: editedTitle,
+          bodyEn: editedTranslation,
+          tonePresetId,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "Failed");
+      setSocialText(data.social.text);
+      setSocialHashtags((data.social.hashtags as string[]).join(" "));
+      toast.success("Regenerated");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed");
+    } finally {
+      setRegeneratingSocial(false);
     }
   }
 
@@ -434,6 +494,8 @@ export function TranslateDocClient({ tonePresets, savedDocs, styleGuide, canEdit
     setAbstract("");
     setNewsletterTitle("");
     setNewsletterSummary("");
+    setSocialText("");
+    setSocialHashtags("");
     setSavedId(null);
     setSavedSnapshot("");
   }
@@ -577,7 +639,7 @@ export function TranslateDocClient({ tonePresets, savedDocs, styleGuide, canEdit
                   ) : (
                     <RefreshCw className="mr-2 h-3 w-3" />
                   )}
-                  Regenerate SEO + newsletter
+                  Regenerate title + SEO + newsletter
                 </Button>
               </div>
 
@@ -605,6 +667,36 @@ export function TranslateDocClient({ tonePresets, savedDocs, styleGuide, canEdit
 
               <CharField label="Newsletter title" hint="Headline for this story's slot in the email. Title Case." limit={LIMITS.newsletterTitle} value={newsletterTitle} onChange={setNewsletterTitle} />
               <CharField label="Newsletter summary" hint="Short hook that makes the reader click through. Hard limit 280." limit={LIMITS.newsletterSummary} value={newsletterSummary} onChange={setNewsletterSummary} multiline />
+            </CardContent>
+          </Card>
+
+          {/* Social copy — one short caption + hashtags, created here during
+              translation and pulled into the Social page (no re-generation). */}
+          <Card>
+            <CardContent className="space-y-4 pt-6">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="eyebrow">Social</p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    One short caption used across LinkedIn, Instagram, and Facebook. Pulled straight from here on the Social page — no separate generation.
+                  </p>
+                </div>
+                <Button variant="outline" size="sm" onClick={regenerateSocial} disabled={regeneratingSocial}>
+                  {regeneratingSocial ? (
+                    <Loader2 className="mr-2 h-3 w-3 animate-spin" />
+                  ) : (
+                    <RefreshCw className="mr-2 h-3 w-3" />
+                  )}
+                  Regenerate social
+                </Button>
+              </div>
+
+              <CharField label="Social text" hint="Short, platform-agnostic caption. Hard limit 200." limit={LIMITS.socialText} value={socialText} onChange={setSocialText} multiline />
+              <div className="space-y-2">
+                <Label>Hashtags</Label>
+                <Input value={socialHashtags} onChange={(e) => setSocialHashtags(e.target.value)} placeholder="#LuxuryAutomotive #Roarington" />
+                <p className="text-xs text-muted-foreground">Space-separated. Pasted alongside the caption on the Social page.</p>
+              </div>
             </CardContent>
           </Card>
 

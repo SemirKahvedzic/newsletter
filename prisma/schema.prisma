@@ -296,6 +296,10 @@ model TranslatedDocument {
   // pulled verbatim into a newsletter item when this doc is picked for an issue.
   newsletterTitle   String? @db.Text
   newsletterSummary String? @db.Text
+  // Social copy — a single ≤200-char post + hashtags, generated during
+  // translation and pulled verbatim into the Social page (no re-generation).
+  socialText      String?          @db.Text
+  socialHashtags  String?
   originalChars   Int              @default(0)
   translatedChars Int              @default(0)
   tonePresetId    String?

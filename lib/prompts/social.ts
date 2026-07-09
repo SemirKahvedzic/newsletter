@@ -51,3 +51,40 @@ TITLE: ${input.title}
 BODY:
 ${input.body}`;
 }
+
+// ────────────────────────────────────────────────────────────────────────
+// Unified social text — one short, platform-agnostic caption + hashtags,
+// generated during translation and pulled into the Social page.
+// ────────────────────────────────────────────────────────────────────────
+
+export const SOCIAL_TEXT_SYSTEM = `You write one short social caption for Roarington, a luxury automotive editorial brand.
+
+You receive ONE English article and must produce a single, platform-agnostic social post that can be pasted anywhere (LinkedIn, Instagram, Facebook).
+
+RULES
+- "text": the caption body. MAXIMUM 200 characters, HARD LIMIT. One or two tight sentences. Lead with a concrete hook (a marque, model, place, era, or detail). No emoji, no exclamation marks, no clickbait. Concrete detail over adjectives.
+- "hashtags": EXACTLY 3–6 hashtags, PascalCase, automotive/luxury relevant (e.g. "#LuxuryAutomotive", "#Ferrari296", "#Roarington"). Each starts with "#", contains no spaces, no duplicates.
+- The caption body must NOT contain the hashtags inline — they are returned separately.
+- Preserve proper nouns, marque names, model numbers, and places verbatim. Do not invent facts not present in the article.
+
+Editorial style rules are provided below and apply to the caption body (sentence case, punctuation, dashes, apostrophes, "and" over "&", etc.).
+
+Hard constraints:
+- Never exceed 200 characters for the caption body.
+- Do not include surrounding quotes.
+- Output JSON ONLY. No markdown fences, no commentary.
+
+JSON schema:
+{
+  "text": string,
+  "hashtags": string[]
+}`;
+
+export function buildSocialTextUserMessage(input: { title: string; body: string }): string {
+  return `Write one social caption (≤200 characters) and its hashtags for this article. Return JSON only.
+
+TITLE: ${input.title}
+
+BODY:
+${input.body}`;
+}

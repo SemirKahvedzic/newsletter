@@ -47,6 +47,10 @@ export type TranslatedDoc = {
   title: string;
   filename: string;
   abstract: string | null;
+  // Unified social copy generated at translation time — the Social page pulls
+  // this in instead of re-generating.
+  socialText: string | null;
+  socialHashtags: string | null;
   translatedChars: number;
   createdAt: string;
   createdBy: string;
@@ -195,7 +199,44 @@ export function SocialClient({ tonePresets, docs, savedPosts }: Props) {
     });
   }
 
-  async function generate(replaceEditor = true) {
+  // Build an editor state from the single unified caption + hashtags, filling
+  // the target platforms with the same copy. When replaceEditor is true the
+  // targets are the picker's platform selection (fresh draft); otherwise they
+  // are the platforms already present in the editor (regenerate in place).
+  function buildUnifiedEditor(
+    prev: EditorState,
+    text: string,
+    tags: string,
+    replaceEditor: boolean,
+    documentId: string,
+    sourceTitle: string,
+  ): EditorState {
+    const targets: Platform[] = replaceEditor
+      ? Array.from(platforms)
+      : ALL_PLATFORMS.filter((p) => prev[p] !== null);
+    const next: EditorState = {
+      postId: replaceEditor ? null : prev.postId,
+      documentId,
+      sourceTitle,
+      linkedin: replaceEditor ? null : prev.linkedin,
+      instagram: replaceEditor ? null : prev.instagram,
+      facebook: replaceEditor ? null : prev.facebook,
+      createdBy: replaceEditor ? null : prev.createdBy,
+      createdAt: replaceEditor ? null : prev.createdAt,
+      lastEditedBy: replaceEditor ? null : prev.lastEditedBy,
+      updatedAt: replaceEditor ? null : prev.updatedAt,
+    };
+    for (const p of targets) {
+      const keepImages = !replaceEditor && prev[p] ? prev[p]!.images : [];
+      next[p] = { body: text, tags, images: keepImages };
+    }
+    return next;
+  }
+
+  // Picker "Generate": pull the caption already generated at translation time —
+  // no Claude call. Older docs without a stored caption fall back to a fresh
+  // generation.
+  function pullFromDoc(replaceEditor = true) {
     if (!selectedDocId) {
       toast.error("Pick a translated story first.");
       return;
@@ -204,59 +245,62 @@ export function SocialClient({ tonePresets, docs, savedPosts }: Props) {
       toast.error("Pick at least one platform.");
       return;
     }
+    const doc = docs.find((d) => d.id === selectedDocId);
+    if (!doc) {
+      toast.error("Story not found.");
+      return;
+    }
+    if (!doc.socialText) {
+      // No pre-generated caption (older document) — generate one now.
+      void regenerateSocial(replaceEditor);
+      return;
+    }
+    const next = buildUnifiedEditor(
+      editor,
+      doc.socialText,
+      doc.socialHashtags ?? "",
+      replaceEditor,
+      doc.id,
+      doc.title,
+    );
+    setEditor(next);
+    if (replaceEditor) setSnapshot(JSON.stringify(next));
+    toast.success("Pulled from translation");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  // Regenerate a fresh caption via Claude (editor "Regenerate", or fallback for
+  // docs that have no stored caption yet). This does not overwrite the stored
+  // caption on the document — it stays in the editor until saved.
+  async function regenerateSocial(replaceEditor = true) {
+    const documentId = editor.documentId ?? selectedDocId;
+    if (!documentId) {
+      toast.error("Pick a translated story first.");
+      return;
+    }
+    const targetCount = replaceEditor
+      ? platforms.size
+      : ALL_PLATFORMS.filter((p) => editor[p] !== null).length;
+    if (targetCount === 0) {
+      toast.error("Pick at least one platform.");
+      return;
+    }
     setGenerating(true);
     try {
-      const res = await fetch("/api/social/generate", {
+      const res = await fetch("/api/translate-document/social", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          documentId: selectedDocId,
-          platforms: Array.from(platforms),
-          tonePresetId,
-        }),
+        body: JSON.stringify({ documentId, tonePresetId }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Generation failed");
-
-      const next: EditorState = {
-        postId: replaceEditor ? null : editor.postId,
-        documentId: data.documentId,
-        sourceTitle: data.sourceTitle,
-        linkedin: data.posts.linkedin
-          ? {
-              body: data.posts.linkedin.body,
-              tags: (data.posts.linkedin.hashtags as string[]).join(" "),
-              images: !replaceEditor && editor.linkedin ? editor.linkedin.images : [],
-            }
-          : replaceEditor
-            ? null
-            : editor.linkedin,
-        instagram: data.posts.instagram
-          ? {
-              body: data.posts.instagram.body,
-              tags: (data.posts.instagram.hashtags as string[]).join(" "),
-              images: !replaceEditor && editor.instagram ? editor.instagram.images : [],
-            }
-          : replaceEditor
-            ? null
-            : editor.instagram,
-        facebook: data.posts.facebook
-          ? {
-              body: data.posts.facebook.body,
-              tags: (data.posts.facebook.hashtags as string[]).join(" "),
-              images: !replaceEditor && editor.facebook ? editor.facebook.images : [],
-            }
-          : replaceEditor
-            ? null
-            : editor.facebook,
-        createdBy: replaceEditor ? null : editor.createdBy,
-        createdAt: replaceEditor ? null : editor.createdAt,
-        lastEditedBy: replaceEditor ? null : editor.lastEditedBy,
-        updatedAt: replaceEditor ? null : editor.updatedAt,
-      };
+      const doc = docs.find((d) => d.id === documentId);
+      const sourceTitle = doc?.title ?? editor.sourceTitle;
+      const tags = (data.social.hashtags as string[]).join(" ");
+      const next = buildUnifiedEditor(editor, data.social.text, tags, replaceEditor, documentId, sourceTitle);
       setEditor(next);
       if (replaceEditor) setSnapshot(JSON.stringify(next));
-      toast.success("Generated");
+      toast.success("Regenerated");
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed");
@@ -492,7 +536,7 @@ export function SocialClient({ tonePresets, docs, savedPosts }: Props) {
           onMoveImage={moveImage}
           onSaveNew={saveNew}
           onSaveChanges={saveChanges}
-          onRegenerate={() => generate(true)}
+          onRegenerate={() => regenerateSocial(false)}
           onCopy={copyPlatform}
           onDownload={(p) =>
             editor.postId
@@ -512,7 +556,7 @@ export function SocialClient({ tonePresets, docs, savedPosts }: Props) {
           tonePresets={tonePresets}
           tonePresetId={tonePresetId}
           setTonePresetId={setTonePresetId}
-          onGenerate={() => generate(true)}
+          onGenerate={() => pullFromDoc(true)}
           generating={generating}
           source={sourceDoc}
         />
@@ -682,7 +726,7 @@ function PickerView({
                 {source ? source.title : "Choose a translated story"}
               </h2>
               <p className="mt-1 text-xs text-muted-foreground">
-                One story → one social post (LinkedIn / Instagram / Facebook).
+                Uses the caption created during translation — same copy across LinkedIn, Instagram, and Facebook. Regenerate from the editor for a fresh one.
               </p>
             </div>
             <Button onClick={onGenerate} disabled={!ready || generating}>

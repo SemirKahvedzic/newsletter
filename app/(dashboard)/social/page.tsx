@@ -16,6 +16,8 @@ export default async function SocialPage() {
         title: true,
         filename: true,
         abstract: true,
+        socialText: true,
+        socialHashtags: true,
         translatedChars: true,
         createdAt: true,
         ownerId: true,
@@ -44,6 +46,8 @@ export default async function SocialPage() {
     title: d.title,
     filename: d.filename,
     abstract: d.abstract,
+    socialText: d.socialText,
+    socialHashtags: d.socialHashtags,
     translatedChars: d.translatedChars,
     createdAt: d.createdAt.toISOString(),
     createdBy: d.owner.name ?? d.owner.email,
@@ -69,7 +73,7 @@ export default async function SocialPage() {
         <p className="eyebrow">Distribution</p>
         <h1 className="font-display text-3xl tracking-tight">Social</h1>
         <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
-          Pick a translated story, choose your platforms, and generate ready-to-paste posts for LinkedIn, Instagram, and Facebook — each with its own hashtag set.
+          Pick a translated story and pull in the social caption written during translation — ready to paste to LinkedIn, Instagram, and Facebook, with images attached from your library.
         </p>
       </header>
       <SocialClient tonePresets={tonePresets} docs={availableDocs} savedPosts={saved} />

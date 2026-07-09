@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireSession, serverError } from "@/lib/api";
 import { extractText, SUPPORTED_EXTENSIONS } from "@/lib/services/document.service";
-import { translateDocument, generateSeoMeta } from "@/lib/services/claude.service";
+import { translateDocument, generateSeoMeta, generateSocialText } from "@/lib/services/claude.service";
 import { logger } from "@/lib/logger";
 
 export const runtime = "nodejs";
@@ -49,14 +49,20 @@ export async function POST(req: NextRequest) {
     const firstLine = translatedText.split("\n").find((l) => l.trim().length > 0)?.trim() ?? "";
     const titleEn = firstLine && firstLine.length <= 140 ? firstLine : undefined;
 
-    // Generate SEO metadata in the same request — keeps the UX one-step
-    const seo = await generateSeoMeta({ titleEn, bodyEn: translatedText, tonePresetId });
+    // Generate SEO metadata + the unified social caption in the same request —
+    // keeps the UX one-step and produces the copy the Newsletter and Social
+    // pages pull from later.
+    const [seo, social] = await Promise.all([
+      generateSeoMeta({ titleEn, bodyEn: translatedText, tonePresetId }),
+      generateSocialText({ title: titleEn ?? "", body: translatedText, tonePresetId }),
+    ]);
 
     return NextResponse.json({
       filename: file.name,
       originalText,
       translatedText,
       seo,
+      social,
       sizes: { originalChars: originalText.length, translatedChars: translatedText.length },
     });
   } catch (err) {

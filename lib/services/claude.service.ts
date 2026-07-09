@@ -15,6 +15,8 @@ import {
 import {
   buildSocialSystem,
   buildSocialUserMessage,
+  SOCIAL_TEXT_SYSTEM,
+  buildSocialTextUserMessage,
   type SocialPlatform,
 } from "@/lib/prompts/social";
 
@@ -134,6 +136,7 @@ export async function translateDocument(input: {
 }
 
 export type SeoMetaResult = {
+  title: string;
   seoTitle: string;
   seoDescription: string;
   abstract: string;
@@ -141,6 +144,7 @@ export type SeoMetaResult = {
   newsletterSummary: string;
 };
 
+const TITLE_LIMIT = 120;
 const ABSTRACT_LIMIT = 150;
 const SEO_TITLE_LIMIT = 65;
 const SEO_DESCRIPTION_LIMIT = 165;
@@ -175,6 +179,7 @@ export async function generateSeoMeta(input: {
   });
   const raw = parseJson<SeoMetaResult>(text);
   return {
+    title: clampLine(raw.title, TITLE_LIMIT),
     seoTitle: clampLine(raw.seoTitle, SEO_TITLE_LIMIT),
     seoDescription: clampLine(raw.seoDescription, SEO_DESCRIPTION_LIMIT),
     abstract: clampLine(raw.abstract, ABSTRACT_LIMIT),
@@ -265,6 +270,51 @@ export async function generateSocialPosts(input: {
     };
   }
   return result;
+}
+
+// ────────────────────────────────────────────────────────────────────────
+// Unified social text (one ≤200-char caption + hashtags)
+// ────────────────────────────────────────────────────────────────────────
+// Generated during translation and stored on the TranslatedDocument, then
+// pulled verbatim into the Social page — same "generate once, reuse" pattern
+// as the newsletter copy.
+
+const SOCIAL_TEXT_LIMIT = 200;
+
+export type SocialTextResult = {
+  text: string;
+  hashtags: string[];
+};
+
+export async function generateSocialText(input: {
+  title: string;
+  body: string;
+  tonePresetId?: string | null;
+}): Promise<SocialTextResult> {
+  const [tone, style] = await Promise.all([getTonePrompt(input.tonePresetId), getStyleGuide()]);
+  const system = `${SOCIAL_TEXT_SYSTEM}\n\n${style.bodyRules}\n\nTONE PRESET — ${tone.name}:\n${tone.systemPrompt}`;
+
+  const { text } = await callClaude({
+    systemPrompt: system,
+    userMessage: buildSocialTextUserMessage({ title: input.title, body: input.body }),
+    maxTokens: 400,
+    type: AIGenerationType.SUMMARY,
+    tonePresetName: tone.name,
+    expectJson: true,
+  });
+
+  const raw = parseJson<{ text?: string; hashtags?: string[] }>(text);
+  if (typeof raw?.text !== "string" || !Array.isArray(raw.hashtags)) {
+    throw new Error("Model response missing social text fields.");
+  }
+  return {
+    text: clampLine(raw.text, SOCIAL_TEXT_LIMIT),
+    hashtags: raw.hashtags
+      .map((t) => String(t).trim())
+      .filter(Boolean)
+      .map((t) => (t.startsWith("#") ? t : `#${t}`))
+      .map((t) => t.replace(/\s+/g, "")),
+  };
 }
 
 function clampLine(value: string, limit: number): string {

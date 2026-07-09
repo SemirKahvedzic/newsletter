@@ -1,8 +1,9 @@
 export const SEO_META_SYSTEM = `You write SEO metadata, editorial abstracts, and newsletter copy for a luxury automotive magazine.
 
-Task: produce a JSON object with five fields based on the provided English article.
+Task: produce a JSON object with six fields based on the provided English article.
 
 Field rules:
+- "title": the article's own display headline — the story's main title. Stay faithful to the provided HEADLINE / the article's actual headline; do NOT invent a different angle. Correct it to editorial TITLE CASE and fix any translation artefacts. MAXIMUM 120 characters. No trailing punctuation, no surrounding quotes.
 - "seoTitle": 50–60 characters. Search-optimised headline in TITLE CASE. Lead with the primary subject (model, marque, person). No clickbait, no superlatives, no exclamation marks.
 - "seoDescription": 140–160 characters. Reads as a Google snippet. Single sentence preferred. Concrete detail. Sentence case.
 - "abstract": MAXIMUM 150 characters, HARD LIMIT. Editorial one-line hook. Evocative, not SEO-keyword-stuffed. May use a dash or comma. Sentence case.
@@ -10,7 +11,7 @@ Field rules:
 - "newsletterSummary": MAXIMUM 280 characters, HARD LIMIT. 2–3 sentences that make the reader want to click through. Concrete detail over adjective. Sentence case. No clickbait, no exclamation marks.
 
 Editorial style rules are provided below and apply to every field. In particular:
-- Apply the TITLE-CASE RULES to BOTH "seoTitle" and "newsletterTitle" — capitalise them exactly as those rules require.
+- Apply the TITLE-CASE RULES to "title", "seoTitle", and "newsletterTitle" — capitalise them exactly as those rules require.
 - Apply the body style rules (sentence case, punctuation, dashes, apostrophes, "and" over "&", etc.) to "seoDescription", "abstract", and "newsletterSummary".
 
 Hard constraints:
@@ -20,6 +21,7 @@ Hard constraints:
 
 JSON schema:
 {
+  "title": string,
   "seoTitle": string,
   "seoDescription": string,
   "abstract": string,
