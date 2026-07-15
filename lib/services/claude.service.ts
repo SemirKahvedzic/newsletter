@@ -20,6 +20,7 @@ import {
   type SocialPlatform,
 } from "@/lib/prompts/social";
 import { STYLE_CHECK_SYSTEM, buildStyleCheckUserMessage } from "@/lib/prompts/styleCheck";
+import { normalizeTypography } from "@/lib/text/typography";
 
 const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
 
@@ -133,7 +134,7 @@ export async function translateDocument(input: {
     type: AIGenerationType.TRANSLATION,
     tonePresetName: tone.name,
   });
-  return text.trim();
+  return normalizeTypography(text.trim());
 }
 
 export type SeoMetaResult = {
@@ -262,7 +263,7 @@ export async function generateSocialPosts(input: {
       throw new Error(`Model response missing fields for "${p}".`);
     }
     result[p] = {
-      body: entry.body.trim(),
+      body: normalizeTypography(entry.body.trim()),
       hashtags: entry.hashtags
         .map((t) => String(t).trim())
         .filter(Boolean)
@@ -363,12 +364,17 @@ export async function checkStyleCompliance(input: { text: string }): Promise<Sty
   return {
     compliant: Boolean(raw.compliant) && issues.length === 0,
     issues,
-    corrected: typeof raw.corrected === "string" && raw.corrected.trim() ? raw.corrected : input.text,
+    corrected:
+      typeof raw.corrected === "string" && raw.corrected.trim()
+        ? normalizeTypography(raw.corrected)
+        : input.text,
   };
 }
 
 function clampLine(value: string, limit: number): string {
-  const cleaned = (value ?? "").replace(/\s+/g, " ").trim().replace(/^["']|["']$/g, "");
+  const cleaned = normalizeTypography(
+    (value ?? "").replace(/\s+/g, " ").trim().replace(/^["']|["']$/g, ""),
+  );
   if (cleaned.length <= limit) return cleaned;
   // Trim at the last word boundary before the limit, then add an ellipsis only
   // if we lost trailing content other than punctuation.
