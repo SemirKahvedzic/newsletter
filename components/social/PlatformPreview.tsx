@@ -259,7 +259,7 @@ function ImagesGrid({
 export function LinkedInPreview({ body, tags, images }: Props) {
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   return (
-    <div className="overflow-hidden rounded-md border border-neutral-300 bg-white text-neutral-900 shadow-sm">
+    <div className="overflow-hidden rounded-md border border-neutral-300 bg-white font-social text-neutral-900 shadow-sm">
       <div className="flex items-start gap-3 p-3">
         <Avatar size="lg" />
         <div className="min-w-0 flex-1">
@@ -408,7 +408,7 @@ function InstagramCarousel({
 export function InstagramPreview({ body, tags, images }: Props) {
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   return (
-    <div className="overflow-hidden rounded-md border border-neutral-300 bg-white text-neutral-900 shadow-sm">
+    <div className="overflow-hidden rounded-md border border-neutral-300 bg-white font-social text-neutral-900 shadow-sm">
       <div className="flex items-center gap-2 px-3 py-2">
         <Avatar size="sm" />
         <span className="text-sm font-semibold">{BRAND_HANDLE}</span>
@@ -453,7 +453,7 @@ export function InstagramPreview({ body, tags, images }: Props) {
 export function FacebookPreview({ body, tags, images }: Props) {
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   return (
-    <div className="overflow-hidden rounded-md border border-neutral-300 bg-white text-neutral-900 shadow-sm">
+    <div className="overflow-hidden rounded-md border border-neutral-300 bg-white font-social text-neutral-900 shadow-sm">
       <div className="flex items-start gap-2 p-3">
         <Avatar size="md" />
         <div className="min-w-0 flex-1">

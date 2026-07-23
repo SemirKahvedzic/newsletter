@@ -59,6 +59,19 @@ const config: Config = {
       fontFamily: {
         display: ["var(--font-display)", "Georgia", "serif"],
         sans: ["var(--font-sans)", "Inter", "ui-sans-serif", "system-ui"],
+        // Native platform UI stack for the social previews. Mirrors how
+        // LinkedIn/Instagram/Facebook actually render (Segoe UI on Windows,
+        // San Francisco on macOS) and draws a properly curly apostrophe ’,
+        // which Inter renders almost vertical at small sizes.
+        social: [
+          "-apple-system",
+          "BlinkMacSystemFont",
+          '"Segoe UI"',
+          "Roboto",
+          "Helvetica",
+          "Arial",
+          "sans-serif",
+        ],
       },
       borderRadius: {
         lg: "var(--radius)",
