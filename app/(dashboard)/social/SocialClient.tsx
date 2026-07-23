@@ -988,7 +988,7 @@ function EditorView({
                           rows={p === "linkedin" ? 12 : p === "facebook" ? 8 : 6}
                           value={content.body}
                           onChange={(e) => onPlatformChange(p, { body: e.target.value })}
-                          className="font-sans"
+                          className="font-social"
                         />
                         <p className="text-xs text-muted-foreground">
                           {meta.bodyHint} ·{" "}
@@ -1005,6 +1005,7 @@ function EditorView({
                           value={content.tags}
                           onChange={(e) => onPlatformChange(p, { tags: e.target.value })}
                           placeholder="#Foo #Bar"
+                          className="font-social"
                         />
                         <p className="text-xs text-muted-foreground">{meta.tagsHint}</p>
                       </div>
