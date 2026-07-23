@@ -35,6 +35,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { cn, formatDate, truncate } from "@/lib/utils";
+import { normalizeTypography } from "@/lib/text/typography";
 import { LibraryImagePicker, type LibraryImage } from "@/components/social/LibraryImagePicker";
 import {
   FacebookPreview,
@@ -987,7 +988,9 @@ function EditorView({
                         <Textarea
                           rows={p === "linkedin" ? 12 : p === "facebook" ? 8 : 6}
                           value={content.body}
-                          onChange={(e) => onPlatformChange(p, { body: e.target.value })}
+                          onChange={(e) =>
+                            onPlatformChange(p, { body: normalizeTypography(e.target.value) })
+                          }
                           className="font-social"
                         />
                         <p className="text-xs text-muted-foreground">
@@ -1003,7 +1006,9 @@ function EditorView({
                         </Label>
                         <Input
                           value={content.tags}
-                          onChange={(e) => onPlatformChange(p, { tags: e.target.value })}
+                          onChange={(e) =>
+                            onPlatformChange(p, { tags: normalizeTypography(e.target.value) })
+                          }
                           placeholder="#Foo #Bar"
                           className="font-social"
                         />
