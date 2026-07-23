@@ -16,6 +16,7 @@ import {
   X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { normalizeTypography } from "@/lib/text/typography";
 
 type Image = { key: string; url: string };
 
@@ -271,8 +272,8 @@ export function LinkedInPreview({ body, tags, images }: Props) {
         <MoreHorizontal className="h-4 w-4 text-neutral-500" />
       </div>
       <div className="px-3 pb-3 text-sm leading-snug">
-        <p className="whitespace-pre-wrap">{body || <span className="italic text-neutral-400">Post body…</span>}</p>
-        {tags ? <p className="mt-2 break-words text-[#0a66c2]">{tags}</p> : null}
+        <p className="whitespace-pre-wrap">{normalizeTypography(body) || <span className="italic text-neutral-400">Post body…</span>}</p>
+        {tags ? <p className="mt-2 break-words text-[#0a66c2]">{normalizeTypography(tags)}</p> : null}
       </div>
       <ImagesGrid images={images} platform="linkedin" onImageClick={setLightboxIndex} />
       {lightboxIndex !== null ? (
@@ -435,12 +436,12 @@ export function InstagramPreview({ body, tags, images }: Props) {
         <p className="mt-1 whitespace-pre-wrap">
           <span className="font-semibold">{BRAND_HANDLE} </span>
           {body ? (
-            renderWithMentions(body, "font-medium text-[#385898]")
+            renderWithMentions(normalizeTypography(body), "font-medium text-[#385898]")
           ) : (
             <span className="italic text-neutral-400">Caption…</span>
           )}
         </p>
-        {tags ? <p className="mt-1 break-words text-sm text-[#385898]">{tags}</p> : null}
+        {tags ? <p className="mt-1 break-words text-sm text-[#385898]">{normalizeTypography(tags)}</p> : null}
         <p className="mt-2 text-xs uppercase tracking-wider text-neutral-500">View all 42 comments</p>
       </div>
     </div>
@@ -464,8 +465,8 @@ export function FacebookPreview({ body, tags, images }: Props) {
         <MoreHorizontal className="h-4 w-4 text-neutral-500" />
       </div>
       <div className="px-3 pb-3 text-sm leading-snug">
-        <p className="whitespace-pre-wrap">{body || <span className="italic text-neutral-400">Post body…</span>}</p>
-        {tags ? <p className="mt-1 break-words text-[#1877f2]">{tags}</p> : null}
+        <p className="whitespace-pre-wrap">{normalizeTypography(body) || <span className="italic text-neutral-400">Post body…</span>}</p>
+        {tags ? <p className="mt-1 break-words text-[#1877f2]">{normalizeTypography(tags)}</p> : null}
       </div>
       <ImagesGrid images={images} platform="facebook" onImageClick={setLightboxIndex} />
       {lightboxIndex !== null ? (

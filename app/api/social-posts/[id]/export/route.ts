@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { requireSession, badRequest, serverError } from "@/lib/api";
+import { normalizeTypography } from "@/lib/text/typography";
 
 export const runtime = "nodejs";
 
@@ -38,7 +39,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       );
     }
 
-    const content = tags ? `${body}\n\n${tags}\n` : `${body}\n`;
+    const normBody = normalizeTypography(body);
+    const normTags = tags ? normalizeTypography(tags) : tags;
+    const content = normTags ? `${normBody}\n\n${normTags}\n` : `${normBody}\n`;
     const safe =
       post.sourceTitle.replace(/[^a-z0-9-_ ]/gi, "").trim().replace(/\s+/g, "-") || "social-post";
 
