@@ -53,13 +53,25 @@ export async function listLibraryImages(): Promise<LibraryImage[]> {
   const s3 = client();
   const res = await s3.send(new ListObjectsV2Command({ Bucket: bucket() }));
   const items = (res.Contents ?? [])
-    .filter((o) => o.Key && o.LastModified)
-    .map((o) => ({
-      key: o.Key!,
-      url: publicUrl(o.Key!),
-      size: o.Size ?? 0,
-      lastModified: o.LastModified!.toISOString(),
-    }))
+    .filter((o): o is typeof o & { Key: string } => Boolean(o.Key))
+    .map((o) => {
+      // Supabase's S3 ListObjectsV2 doesn't always populate LastModified, so
+      // fall back to the timestamp we encode as the key prefix
+      // ("<stamp>-<rand>-<name>"). Requiring LastModified here would silently
+      // drop every image from the listing.
+      const stampFromKey = Number(o.Key.match(/^(\d+)-/)?.[1]);
+      const lastModified = o.LastModified
+        ? o.LastModified.toISOString()
+        : Number.isFinite(stampFromKey)
+          ? new Date(stampFromKey).toISOString()
+          : new Date(0).toISOString();
+      return {
+        key: o.Key,
+        url: publicUrl(o.Key),
+        size: o.Size ?? 0,
+        lastModified,
+      };
+    })
     .sort((a, b) => b.lastModified.localeCompare(a.lastModified));
   return items;
 }
