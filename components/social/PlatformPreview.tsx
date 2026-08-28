@@ -131,6 +131,40 @@ const BRAND_TAGLINE = "Luxury automotive · Editorial";
 
 const HANDLE_SPLIT_REGEX = /(@[A-Za-z0-9_.]+)/g;
 
+// Matches full URLs (http/https) and bare "www." URLs in free text.
+const URL_SPLIT_REGEX = /(https?:\/\/[^\s]+|www\.[^\s]+)/gi;
+
+// Renders plain text with any embedded URLs turned into clickable links.
+// Trailing punctuation (".", ",", ")", …) is kept out of the link target so
+// sentences like "see https://x.com." don't swallow the period into the href.
+function renderWithLinks(text: string, linkClassName: string) {
+  if (!text) return null;
+  const parts = text.split(URL_SPLIT_REGEX);
+  return parts.map((part, i) => {
+    if (!part) return null;
+    if (!/^(https?:\/\/|www\.)/i.test(part)) {
+      return <span key={i}>{part}</span>;
+    }
+    const trailingMatch = part.match(/[)\].,!?;:'"]+$/);
+    const trailing = trailingMatch ? trailingMatch[0] : "";
+    const url = trailing ? part.slice(0, -trailing.length) : part;
+    const href = url.startsWith("http") ? url : `https://${url}`;
+    return (
+      <span key={i}>
+        <a
+          href={href}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={linkClassName}
+        >
+          {url}
+        </a>
+        {trailing}
+      </span>
+    );
+  });
+}
+
 function renderWithMentions(text: string, className: string) {
   if (!text) return null;
   const parts = text.split(HANDLE_SPLIT_REGEX);
@@ -272,7 +306,11 @@ export function LinkedInPreview({ body, tags, images }: Props) {
         <MoreHorizontal className="h-4 w-4 text-neutral-500" />
       </div>
       <div className="px-3 pb-3 text-sm leading-snug">
-        <p className="whitespace-pre-wrap">{normalizeTypography(body) || <span className="italic text-neutral-400">Post body…</span>}</p>
+        <p className="whitespace-pre-wrap break-words">
+          {renderWithLinks(normalizeTypography(body), "text-[#0a66c2] hover:underline") || (
+            <span className="italic text-neutral-400">Post body…</span>
+          )}
+        </p>
         {tags ? <p className="mt-2 break-words text-[#0a66c2]">{normalizeTypography(tags)}</p> : null}
       </div>
       <ImagesGrid images={images} platform="linkedin" onImageClick={setLightboxIndex} />
@@ -465,7 +503,11 @@ export function FacebookPreview({ body, tags, images }: Props) {
         <MoreHorizontal className="h-4 w-4 text-neutral-500" />
       </div>
       <div className="px-3 pb-3 text-sm leading-snug">
-        <p className="whitespace-pre-wrap">{normalizeTypography(body) || <span className="italic text-neutral-400">Post body…</span>}</p>
+        <p className="whitespace-pre-wrap break-words">
+          {renderWithLinks(normalizeTypography(body), "text-[#1877f2] hover:underline") || (
+            <span className="italic text-neutral-400">Post body…</span>
+          )}
+        </p>
         {tags ? <p className="mt-1 break-words text-[#1877f2]">{normalizeTypography(tags)}</p> : null}
       </div>
       <ImagesGrid images={images} platform="facebook" onImageClick={setLightboxIndex} />
