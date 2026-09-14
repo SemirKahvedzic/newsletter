@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { can } from "@/lib/permissions";
 import { getStyleGuide } from "@/lib/prompts/styleGuide";
 import { TranslateDocClient, type SavedDoc } from "./TranslateDocClient";
+import { PageHeader } from "@/components/shared/PageHeader";
 
 export default async function TranslatePage() {
   const session = await auth();
@@ -58,15 +59,15 @@ export default async function TranslatePage() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-8">
-      <header>
-        <p className="eyebrow">Quick tool</p>
-        <h1 className="font-display text-3xl tracking-tight">Translate a document</h1>
-        <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
-          Drop an Italian article (.docx, .txt, or .md). Claude translates it into English
-          and produces a clean Word document for download. Every translation is saved below so
-          you can come back to it later.
-        </p>
-      </header>
+      <PageHeader
+        eyebrow="Quick Tool"
+        title="Translate a Document"
+        lede={
+          <>
+            Drop an Italian article (.docx, .txt, or .md). Claude translates it into English and produces a clean Word document for download. Every translation is saved below so you can come back to it later.
+          </>
+        }
+      />
       <TranslateDocClient
         tonePresets={tonePresets}
         savedDocs={savedDocs}

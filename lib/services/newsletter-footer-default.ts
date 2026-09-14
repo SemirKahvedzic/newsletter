@@ -14,7 +14,7 @@
 export const DEFAULT_FOOTER_HTML = `<style>
   .newsletter-wrapper {
     width: 100%;
-    background: #e9e9e9;
+    background: #eceae2;
     padding: 40px 0;
     font-family: Arial, Helvetica, sans-serif;
   }
@@ -23,7 +23,7 @@ export const DEFAULT_FOOTER_HTML = `<style>
     width: 600px;
     max-width: 90%;
     margin: 0 auto;
-    background: #efefef;
+    background: #f4f2ec;
     padding: 50px 40px;
     box-sizing: border-box;
     text-align: center;
@@ -39,7 +39,7 @@ export const DEFAULT_FOOTER_HTML = `<style>
   .newsletter-container h1 {
     font-size: 24px;
     font-weight: 700;
-    color: #000;
+    color: #212121;
     margin-bottom: 35px;
   }
 
@@ -49,15 +49,15 @@ export const DEFAULT_FOOTER_HTML = `<style>
     text-align: left;
     font-size: 16px;
     line-height: 2;
-    color: #000;
+    color: #212121;
   }
 
   .newsletter-container .cta-button {
     display: inline-block;
     margin-top: 60px;
     padding: 18px 32px;
-    background: #e3e3e3;
-    color: #000;
+    background: #e2dfd5;
+    color: #212121;
     text-decoration: none;
     font-weight: 700;
     font-size: 14px;
@@ -75,13 +75,13 @@ export const DEFAULT_FOOTER_HTML = `<style>
   }
 
   .newsletter-container .menu a {
-    color: #000;
+    color: #212121;
     text-decoration: none;
   }
 
   .newsletter-container .divider {
     margin: 30px 0;
-    border-top: 2px solid #000;
+    border-top: 2px solid #212121;
   }
 
   .newsletter-container .social-title {
@@ -96,7 +96,7 @@ export const DEFAULT_FOOTER_HTML = `<style>
 
   .newsletter-container .social-icons a {
     text-decoration: none;
-    color: #000;
+    color: #212121;
     margin: 0 12px;
     font-size: 20px;
   }
@@ -109,7 +109,7 @@ export const DEFAULT_FOOTER_HTML = `<style>
 
   .newsletter-container .footer-text {
     font-size: 11px;
-    color: #000;
+    color: #212121;
     line-height: 1.8;
   }
 

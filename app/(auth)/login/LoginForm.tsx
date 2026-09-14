@@ -71,7 +71,7 @@ export function LoginForm({ error, callbackUrl }: Props) {
         />
       </div>
       {formError ? (
-        <p className="rounded-sm border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+        <p className="rounded-sm border border-danger-500/30 bg-danger-500/15 px-3 py-2 text-xs text-danger-400">
           {formError}
         </p>
       ) : null}

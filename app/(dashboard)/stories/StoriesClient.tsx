@@ -260,7 +260,7 @@ export function StoriesClient({ initialFolders }: Props) {
             onDragLeave={() => setDragging(false)}
             onDrop={onDrop}
             className={`flex flex-col items-center justify-center rounded-md border-2 border-dashed p-6 text-center transition-colors sm:p-10 ${
-              dragging ? "border-champagne bg-champagne/10" : "border-border"
+              dragging ? "border-brand bg-brand/10" : "border-border"
             }`}
           >
             <FolderUp className="mb-3 h-8 w-8 text-muted-foreground" strokeWidth={1.5} />
@@ -304,7 +304,7 @@ export function StoriesClient({ initialFolders }: Props) {
           </div>
 
           {staged ? (
-            <div className="mt-6 space-y-3 rounded-md border bg-champagne/10 p-4">
+            <div className="mt-6 space-y-3 rounded-md border bg-brand/10 p-4">
               <div className="flex flex-wrap items-end justify-between gap-3">
                 <div className="min-w-0 flex-1 basis-full sm:basis-auto">
                   <Label>Folder name</Label>

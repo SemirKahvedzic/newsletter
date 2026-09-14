@@ -97,7 +97,7 @@ export function CropDialog({ imageUrl, open, onOpenChange, onApply }: Props) {
           </Select>
         </div>
 
-        <div className="flex max-h-[60vh] justify-center overflow-auto rounded-md bg-muted/40 p-2">
+        <div className="image-surface flex max-h-[60vh] justify-center overflow-auto rounded-md p-2">
           <ReactCrop
             crop={crop}
             onChange={(c) => setCrop(c)}

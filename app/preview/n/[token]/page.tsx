@@ -23,7 +23,7 @@ export default async function PublicPreviewPage({
   if (!newsletter) return <InvalidLink reason="invalid" />;
 
   return (
-    <div className="min-h-screen bg-stone-50 py-12">
+    <div className="min-h-screen bg-background py-12">
       <PreviewClient
         token={token}
         label={resolved.link.label}
@@ -66,9 +66,9 @@ function InvalidLink({ reason }: { reason: "invalid" | "revoked" | "expired" }) 
         ? "This preview link has been revoked."
         : "This preview link is not valid.";
   return (
-    <div className="flex min-h-screen items-center justify-center bg-stone-50 p-6 text-center">
+    <div className="flex min-h-screen items-center justify-center bg-background p-6 text-center">
       <div>
-        <p className="text-xs uppercase tracking-wider text-muted-foreground">Roarington · Newsletter Preview</p>
+        <p className="eyebrow">Roarington · Newsletter preview</p>
         <h1 className="mt-2 font-display text-2xl">{message}</h1>
         <p className="mt-2 text-sm text-muted-foreground">Please request a new link from the editor.</p>
       </div>

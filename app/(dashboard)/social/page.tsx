@@ -3,6 +3,7 @@ import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { SocialClient, type SavedSocialPost, type TranslatedDoc } from "./SocialClient";
 import { StyleCheck } from "./StyleCheck";
+import { PageHeader } from "@/components/shared/PageHeader";
 
 export default async function SocialPage() {
   const session = await auth();
@@ -70,13 +71,15 @@ export default async function SocialPage() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-8">
-      <header>
-        <p className="eyebrow">Distribution</p>
-        <h1 className="font-display text-3xl tracking-tight">Social</h1>
-        <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
-          Pick a translated story and pull in the social caption written during translation — ready to paste to LinkedIn, Instagram, and Facebook, with images attached from your library.
-        </p>
-      </header>
+      <PageHeader
+        eyebrow="Distribution"
+        title="Social"
+        lede={
+          <>
+            Pick a translated story and pull in the social caption written during translation — ready to paste to LinkedIn, Instagram, and Facebook, with images attached from your library.
+          </>
+        }
+      />
       <SocialClient tonePresets={tonePresets} docs={availableDocs} savedPosts={saved} />
       <StyleCheck />
     </div>

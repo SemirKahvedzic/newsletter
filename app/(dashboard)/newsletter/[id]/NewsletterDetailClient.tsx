@@ -12,6 +12,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent } from "@/components/ui/card";
 import { cn, formatDate, truncate } from "@/lib/utils";
 import { BRAND_LOGO_SVG } from "@/lib/services/newsletter-brand-logo";
+import { TONE, COMMENT_STATUS_TONE } from "@/lib/status-tone";
 
 type Newsletter = {
   id: string;
@@ -426,7 +427,7 @@ function FooterHtmlPreview({ html }: { html: string }) {
         srcDoc={srcDoc}
         sandbox="allow-same-origin"
         onLoad={measure}
-        className="block w-full rounded-md border bg-stone-100"
+        className="block w-full rounded-md border border-[#21212124] bg-[#eceae2]"
         style={{ height: height ? `${height}px` : "400px" }}
       />
     </div>
@@ -443,7 +444,7 @@ function FeaturedPreview({
   if (!hasContent) return null;
 
   return (
-    <div className="mt-10 rounded-md bg-stone-100 p-6 text-center">
+    <div className="mt-10 rounded-md bg-[#eceae2] p-6 text-center">
       <p className="mb-3 text-[10px] uppercase tracking-wider text-muted-foreground">Featured</p>
       {featured.imageUrl ? (
         /* eslint-disable-next-line @next/next/no-img-element */
@@ -499,7 +500,7 @@ function FieldBlock({
       </span>
       {children}
       {badge ? (
-        <span className="ml-2 inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-medium text-amber-900">
+        <span className="ml-2 inline-flex items-center rounded-full bg-[#f9e4d2] px-2 py-0.5 text-[10px] font-medium text-[#884811]">
           {badge} comment{badge === 1 ? "" : "s"}
         </span>
       ) : null}
@@ -656,7 +657,7 @@ function Quote({
       <blockquote
         className={cn(
           "mt-1 border-l-2 pl-3 text-sm leading-relaxed",
-          tone === "positive" ? "border-emerald-400 text-emerald-900 dark:text-emerald-200" : "border-stone-300 text-foreground",
+          tone === "positive" ? "border-success-500 text-success-300" : "border-border/[0.28] text-foreground",
         )}
       >
         {children}
@@ -666,14 +667,13 @@ function Quote({
 }
 
 function StatusPill({ status }: { status: CommentStatus }) {
-  const styles: Record<CommentStatus, string> = {
-    OPEN: "bg-amber-100 text-amber-900",
-    ACCEPTED: "bg-emerald-100 text-emerald-900",
-    REJECTED: "bg-rose-100 text-rose-900",
-    STALE: "bg-stone-200 text-stone-700",
-  };
   return (
-    <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider", styles[status])}>
+    <span
+      className={cn(
+        "rounded-full border px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider",
+        TONE[COMMENT_STATUS_TONE[status]].dark,
+      )}
+    >
       {status}
     </span>
   );

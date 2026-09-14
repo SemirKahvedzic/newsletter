@@ -47,7 +47,7 @@ export function TonePresetEditor({ presets }: Props) {
             type="button"
             onClick={() => select(p)}
             className={`flex w-full items-start gap-2 rounded-sm border p-3 text-left text-sm transition-colors ${
-              selectedId === p.id ? "border-champagne bg-champagne/10" : "hover:bg-secondary/60"
+              selectedId === p.id ? "border-brand bg-brand/10" : "hover:bg-secondary/60"
             }`}
           >
             <div className="flex-1">

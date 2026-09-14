@@ -263,7 +263,7 @@ export function ImageLibraryPanel({
               key={it.key}
               className={cn(
                 "overflow-hidden",
-                selected.has(it.key) ? "ring-2 ring-champagne" : "",
+                selected.has(it.key) ? "ring-2 ring-brand" : "",
               )}
             >
               <div className="relative">
@@ -273,7 +273,7 @@ export function ImageLibraryPanel({
                     src={it.url}
                     alt=""
                     loading="lazy"
-                    className="aspect-[4/3] w-full bg-muted object-cover"
+                    className="image-surface aspect-[4/3] w-full object-cover"
                   />
                 </a>
                 <div className="absolute left-2 top-2 grid h-6 w-6 place-items-center rounded-sm bg-background/80 shadow-sm backdrop-blur-sm">

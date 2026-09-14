@@ -10,6 +10,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { TONE, ACTION_TONE } from "@/lib/status-tone";
 
 export type LogRow = {
   id: string;
@@ -44,16 +45,9 @@ const ACTION_LABELS: Record<ActivityAction, string> = {
   TEST_SENT: "test-sent",
 };
 
-const ACTION_TONE: Record<ActivityAction, string> = {
-  CREATED: "bg-emerald-100 text-emerald-900",
-  UPDATED: "bg-sky-100 text-sky-900",
-  DELETED: "bg-rose-100 text-rose-900",
-  CLONED: "bg-violet-100 text-violet-900",
-  ACCEPTED: "bg-emerald-100 text-emerald-900",
-  REJECTED: "bg-rose-100 text-rose-900",
-  REVOKED: "bg-stone-200 text-stone-700",
-  TEST_SENT: "bg-amber-100 text-amber-900",
-};
+const ACTION_STYLE: Record<ActivityAction, string> = Object.fromEntries(
+  Object.entries(ACTION_TONE).map(([action, tone]) => [action, TONE[tone].dark]),
+) as Record<ActivityAction, string>;
 
 const ENTITY_ICON: Record<ActivityEntity, typeof FileText> = {
   TRANSLATED_DOCUMENT: FileText,
@@ -224,7 +218,7 @@ function LogRowItem({ row, onRestored }: { row: LogRow; onRestored: () => void }
       </div>
       <div className="min-w-0 flex-1 space-y-1">
         <div className="flex flex-wrap items-center gap-2">
-          <Badge className={ACTION_TONE[row.action]}>
+          <Badge variant="neutral" className={ACTION_STYLE[row.action]}>
             {ACTION_LABELS[row.action]}
           </Badge>
           <span className="text-[10px] uppercase tracking-wider text-muted-foreground">

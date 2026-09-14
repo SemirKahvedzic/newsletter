@@ -61,15 +61,29 @@ function paragraphs(value: string, style: string): string {
     .join("\n");
 }
 
+/**
+ * Roarington `orange-beige` palette.
+ *
+ * The app itself runs the dark `orange-black` theme, but email clients handle
+ * dark HTML badly and this goes to real subscribers, so the sent newsletter uses
+ * the design system's light theme. Keep these in step with `.newsletter-canvas`
+ * in app/globals.css, which pins the in-app preview to the same values.
+ */
 const BRAND = {
-  bg: "#f3efe7", // outer page wash (warm parchment)
+  bg: "#eceae2", // orange-beige --background
   card: "#ffffff",
-  ink: "#1a1a1a",
-  inkSoft: "#3a3a3a",
-  rule: "#e6e1d6",
-  muted: "#8a7f6a",
-  accent: "#9a8a64", // champagne accent
+  ink: "#212121", // --gray-900
+  inkSoft: "#454545", // --gray-800
+  rule: "#dcd9cf", // --edge, flattened onto the wash for email clients
+  muted: "#908f8f", // --gray-500
+  accent: "#ff6900", // --accent
 };
+
+/**
+ * Custom fonts do not load in most email clients, so the stack has to work on
+ * the fallback. Arial is the metric fallback Roarington uses for Season Sans.
+ */
+const FONT_BODY = "'Season Sans', Arial, Helvetica, sans-serif";
 
 export function renderNewsletterHtml(input: NewsletterHtmlInput): string {
   const safeTitle = escapeHtml(input.title);
@@ -77,7 +91,7 @@ export function renderNewsletterHtml(input: NewsletterHtmlInput): string {
   const banner = renderBanner(input.heroImageUrl, subtitle);
   const introHtml = paragraphs(
     input.intro,
-    `margin:0 0 16px;font-family:Arial,sans-serif;font-size:16px;line-height:1.65;color:${BRAND.inkSoft};text-align:justify;`,
+    `margin:0 0 16px;font-family:${FONT_BODY};font-size:16px;line-height:1.65;color:${BRAND.inkSoft};text-align:justify;`,
   );
 
   const introButton = renderIntroButton(input.introButtonText, input.introButtonUrl);
@@ -97,7 +111,7 @@ export function renderNewsletterHtml(input: NewsletterHtmlInput): string {
 <meta http-equiv="X-UA-Compatible" content="IE=edge" />
 <title>${safeTitle}</title>
 </head>
-<body style="margin:0;padding:0;background:${BRAND.bg};font-family:Arial,sans-serif;color:${BRAND.ink};">
+<body style="margin:0;padding:0;background:${BRAND.bg};font-family:${FONT_BODY};color:${BRAND.ink};">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${BRAND.bg};padding:24px 0;">
     <tr>
       <td align="center">
@@ -164,18 +178,18 @@ function renderFeatured(block?: FeaturedBlock | null): string {
     : "";
 
   const titleHtml = title
-    ? `<h3 style="margin:0 0 12px;font-family:Arial,sans-serif;font-size:24px;line-height:1.3;color:${BRAND.ink};">${escapeHtml(title)}</h3>`
+    ? `<h3 style="margin:0 0 12px;font-family:${FONT_BODY};font-size:24px;line-height:1.3;color:${BRAND.ink};">${escapeHtml(title)}</h3>`
     : "";
 
   const bodyHtml = body
-    ? paragraphs(body, `margin:0 0 14px;font-family:Arial,sans-serif;font-size:16px;line-height:1.65;color:${BRAND.inkSoft};`)
+    ? paragraphs(body, `margin:0 0 14px;font-family:${FONT_BODY};font-size:16px;line-height:1.65;color:${BRAND.inkSoft};`)
     : "";
 
   const button =
     buttonText && linkUrl
-      ? `<a href="${escapeAttr(linkUrl)}" style="display:inline-block;padding:12px 26px;font-family:Arial,sans-serif;font-size:13px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:${BRAND.card};background:${BRAND.ink};text-decoration:none;border:1px solid ${BRAND.ink};border-radius:6px;">${escapeHtml(buttonText)}</a>`
+      ? `<a href="${escapeAttr(linkUrl)}" style="display:inline-block;padding:12px 26px;font-family:${FONT_BODY};font-size:14px;font-weight:600;letter-spacing:0.28px;color:#000000;background:${BRAND.accent};text-decoration:none;border:1px solid ${BRAND.accent};border-radius:8px;">${escapeHtml(buttonText)}</a>`
       : buttonText
-        ? `<span style="display:inline-block;padding:12px 26px;font-family:Arial,sans-serif;font-size:13px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:${BRAND.card};background:${BRAND.ink};border-radius:6px;">${escapeHtml(buttonText)}</span>`
+        ? `<span style="display:inline-block;padding:12px 26px;font-family:${FONT_BODY};font-size:14px;font-weight:600;letter-spacing:0.28px;color:#000000;background:${BRAND.accent};border-radius:8px;">${escapeHtml(buttonText)}</span>`
         : "";
 
   return `
@@ -242,12 +256,12 @@ function renderTestBanner(banner?: NewsletterHtmlInput["testBanner"]): string {
   if (!banner) return "";
   const note = banner.note?.trim();
   const noteHtml = note
-    ? `<div style="margin-top:8px;font-family:Arial,sans-serif;font-size:13px;color:#5b4a1f;font-style:italic;">${escapeHtml(note)}</div>`
+    ? `<div style="margin-top:8px;font-family:${FONT_BODY};font-size:13px;color:#884811;font-style:italic;">${escapeHtml(note)}</div>`
     : "";
   return `
           <tr>
             <td style="padding:14px 24px;background:#fff8d6;border-bottom:1px solid #f0e3a3;">
-              <div style="font-family:Arial,sans-serif;font-size:12px;letter-spacing:0.12em;text-transform:uppercase;color:#5b4a1f;">
+              <div style="font-family:${FONT_BODY};font-size:12px;letter-spacing:0.12em;text-transform:uppercase;color:#884811;">
                 Test preview · sent by ${escapeHtml(banner.senderName)}
               </div>
               ${noteHtml}
@@ -281,23 +295,23 @@ function renderIntroButton(text?: string | null, url?: string | null): string {
   const t = text?.trim();
   if (!t) return "";
   const href = url?.trim();
-  const inner = `<a href="${escapeAttr(href || "#")}" style="display:inline-block;padding:12px 26px;font-family:Arial,sans-serif;font-size:13px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:${BRAND.card};background:${BRAND.ink};text-decoration:none;border:1px solid ${BRAND.ink};border-radius:6px;">${escapeHtml(t)}</a>`;
+  const inner = `<a href="${escapeAttr(href || "#")}" style="display:inline-block;padding:12px 26px;font-family:${FONT_BODY};font-size:14px;font-weight:600;letter-spacing:0.28px;color:#000000;background:${BRAND.accent};text-decoration:none;border:1px solid ${BRAND.accent};border-radius:8px;">${escapeHtml(t)}</a>`;
   return `<div style="margin:8px 0 4px;text-align:center;">${inner}</div>`;
 }
 
 function renderItem(it: Item): string {
   const body = paragraphs(
     it.summary,
-    `margin:0 0 14px;font-family:Arial,sans-serif;font-size:16px;line-height:1.65;color:${BRAND.inkSoft};text-align:justify;`,
+    `margin:0 0 14px;font-family:${FONT_BODY};font-size:16px;line-height:1.65;color:${BRAND.inkSoft};text-align:justify;`,
   );
 
   const buttonHref = it.linkUrl?.trim() || "#";
   const button = `
               <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:6px auto 0;">
                 <tr>
-                  <td style="background:${BRAND.ink};border-radius:6px;">
+                  <td style="background:${BRAND.accent};border-radius:8px;">
                     <a href="${escapeAttr(buttonHref)}"
-                       style="display:inline-block;padding:12px 26px;font-family:Arial,sans-serif;font-size:13px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:${BRAND.card};background:${BRAND.ink};text-decoration:none;border:1px solid ${BRAND.ink};border-radius:6px;">
+                       style="display:inline-block;padding:12px 26px;font-family:${FONT_BODY};font-size:14px;font-weight:600;letter-spacing:0.28px;color:#000000;background:${BRAND.accent};text-decoration:none;border:1px solid ${BRAND.accent};border-radius:8px;">
                       ${escapeHtml(it.buttonText)}
                     </a>
                   </td>
@@ -321,7 +335,7 @@ function renderItem(it: Item): string {
   return `${imageRow}
           <tr>
             <td style="padding:24px 32px 8px;${textBorder}">
-              <h2 style="margin:0 0 14px;font-family:Arial,sans-serif;font-size:24px;line-height:1.3;color:${BRAND.ink};">
+              <h2 style="margin:0 0 14px;font-family:${FONT_BODY};font-size:24px;line-height:1.3;color:${BRAND.ink};">
                 ${escapeHtml(it.title)}
               </h2>
               ${body}

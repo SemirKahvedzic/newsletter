@@ -46,7 +46,7 @@ function UserAvatar({ name }: { name: string }) {
     .map((s) => s[0]?.toUpperCase() ?? "")
     .join("") || name.slice(0, 1).toUpperCase();
   return (
-    <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-gradient-to-br from-champagne to-amber-700 text-xs font-semibold uppercase text-background">
+    <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-gradient-to-br from-brand to-brand-hover text-xs font-semibold uppercase text-black">
       {initials}
     </div>
   );
@@ -56,8 +56,8 @@ function LastSeenCell({ lastSeenAt, isSelf }: { lastSeenAt: Date | null; isSelf:
   if (isSelf) {
     return (
       <span className="inline-flex items-center gap-2 text-xs">
-        <span className="inline-block h-2 w-2 rounded-full bg-emerald-500" aria-hidden />
-        <span className="text-emerald-700 dark:text-emerald-400">Online now</span>
+        <span className="inline-block h-2 w-2 rounded-full bg-success-500" aria-hidden />
+        <span className="text-success-400">Online now</span>
       </span>
     );
   }
@@ -69,8 +69,8 @@ function LastSeenCell({ lastSeenAt, isSelf }: { lastSeenAt: Date | null; isSelf:
   if (online) {
     return (
       <span className="inline-flex items-center gap-2 text-xs">
-        <span className="inline-block h-2 w-2 rounded-full bg-emerald-500" aria-hidden />
-        <span className="text-emerald-700 dark:text-emerald-400">Online now</span>
+        <span className="inline-block h-2 w-2 rounded-full bg-success-500" aria-hidden />
+        <span className="text-success-400">Online now</span>
       </span>
     );
   }

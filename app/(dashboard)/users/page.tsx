@@ -3,6 +3,7 @@ import { auth } from "@/lib/auth";
 import { can } from "@/lib/permissions";
 import { db } from "@/lib/db";
 import { UsersClient } from "./UsersClient";
+import { PageHeader } from "@/components/shared/PageHeader";
 
 export default async function UsersPage() {
   const session = await auth();
@@ -26,13 +27,15 @@ export default async function UsersPage() {
 
   return (
     <div className="space-y-6">
-      <header>
-        <p className="eyebrow">Access</p>
-        <h1 className="font-display text-3xl tracking-tight">Users</h1>
-        <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
-          Invite team members and manage their access. The protected admin can't be removed; everyone else can.
-        </p>
-      </header>
+      <PageHeader
+        eyebrow="Access"
+        title="Users"
+        lede={
+          <>
+            Invite team members and manage their access. The protected admin can’t be removed; everyone else can.
+          </>
+        }
+      />
       <UsersClient initialUsers={users} currentUserId={session.user.id} />
     </div>
   );

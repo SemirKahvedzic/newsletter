@@ -114,8 +114,8 @@ export function LibraryImagePicker({
                     type="button"
                     onClick={() => toggle(it)}
                     className={cn(
-                      "relative overflow-hidden rounded-sm border bg-muted text-left transition-all",
-                      isSelected ? "ring-2 ring-champagne" : "hover:border-foreground/30",
+                      "image-surface relative overflow-hidden rounded-sm border text-left transition-all",
+                      isSelected ? "ring-2 ring-brand" : "hover:border-foreground/30",
                       isAlreadyPicked && !isSelected ? "opacity-50" : ""
                     )}
                     title={isAlreadyPicked ? "Already attached to this platform" : it.key}
@@ -128,7 +128,7 @@ export function LibraryImagePicker({
                       className="aspect-square w-full object-cover"
                     />
                     {isSelected ? (
-                      <span className="absolute right-1 top-1 grid h-5 w-5 place-items-center rounded-full bg-champagne text-background">
+                      <span className="absolute right-1 top-1 grid h-5 w-5 place-items-center rounded-full bg-brand text-black">
                         <Check className="h-3 w-3" />
                       </span>
                     ) : null}

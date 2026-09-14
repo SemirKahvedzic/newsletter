@@ -107,13 +107,13 @@ export function StyleCheck() {
           {result ? (
             <div className="space-y-4 border-t pt-4">
               {result.compliant ? (
-                <div className="flex items-center gap-2 rounded-md border border-emerald-600/30 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-700 dark:text-emerald-400">
+                <div className="flex items-center gap-2 rounded-md border border-success-500/30 bg-success-500/15 px-3 py-2 text-sm text-success-400">
                   <CheckCircle2 className="h-4 w-4 shrink-0" strokeWidth={1.75} />
                   Follows the guidelines — nothing to change.
                 </div>
               ) : (
                 <>
-                  <div className="flex items-center gap-2 rounded-md border border-amber-600/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-700 dark:text-amber-500">
+                  <div className="flex items-center gap-2 rounded-md border border-warning-500/30 bg-warning-500/15 px-3 py-2 text-sm text-warning-400">
                     <AlertTriangle className="h-4 w-4 shrink-0" strokeWidth={1.75} />
                     {result.issues.length} issue{result.issues.length === 1 ? "" : "s"} against the guidelines.
                   </div>

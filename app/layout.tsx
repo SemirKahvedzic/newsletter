@@ -1,20 +1,40 @@
 import type { Metadata } from "next";
-import { Inter, Playfair_Display } from "next/font/google";
-import { ThemeProvider } from "@/components/shared/ThemeProvider";
+import localFont from "next/font/local";
 import { Toaster } from "@/components/shared/Toaster";
 import "./globals.css";
 
-const inter = Inter({
-  subsets: ["latin"],
+/*
+ * Roarington's own typefaces, self-hosted. Both are variable fonts covering
+ * 300-800, so a single file serves every weight the design system uses.
+ * The Arial metric overrides mirror the main site's fallback declaration and
+ * keep layout stable while the font loads.
+ */
+const seasonSans = localFont({
+  src: "../public/fonts/season-sans.woff2",
+  weight: "300 800",
   display: "swap",
   variable: "--font-sans",
+  fallback: ["Arial", "sans-serif"],
+  adjustFontFallback: false,
+  declarations: [
+    { prop: "ascent-override", value: "102.85%" },
+    { prop: "descent-override", value: "26.79%" },
+    { prop: "line-gap-override", value: "0%" },
+  ],
 });
 
-const playfair = Playfair_Display({
-  subsets: ["latin"],
+const seasonSerif = localFont({
+  src: "../public/fonts/season-serif.woff2",
+  weight: "300 800",
   display: "swap",
   variable: "--font-display",
-  weight: ["400", "500", "600", "700", "800", "900"],
+  fallback: ["Georgia", "serif"],
+  adjustFontFallback: false,
+  declarations: [
+    { prop: "ascent-override", value: "102.04%" },
+    { prop: "descent-override", value: "26.58%" },
+    { prop: "line-gap-override", value: "0%" },
+  ],
 });
 
 export const metadata: Metadata = {
@@ -24,12 +44,13 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning className={`${inter.variable} ${playfair.variable}`}>
+    // The app is locked to Roarington's `orange-black` theme. `dark` is static
+    // rather than toggled, so `dark:` utilities still resolve but there is no
+    // light theme and no theme provider.
+    <html lang="en" className={`dark ${seasonSans.variable} ${seasonSerif.variable}`}>
       <body className="min-h-screen font-sans">
-        <ThemeProvider attribute="class" defaultTheme="light" enableSystem disableTransitionOnChange>
-          {children}
-          <Toaster />
-        </ThemeProvider>
+        {children}
+        <Toaster />
       </body>
     </html>
   );

@@ -184,7 +184,7 @@ function Avatar({ size = "md" }: { size?: "sm" | "md" | "lg" }) {
   return (
     <div
       className={cn(
-        "shrink-0 rounded-full bg-gradient-to-br from-champagne to-amber-700 font-display font-semibold text-background",
+        "shrink-0 rounded-full bg-gradient-to-br from-brand to-brand-hover font-display font-semibold text-white",
         "grid place-items-center",
         px
       )}

@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { BRAND_LOGO_SVG } from "@/lib/services/newsletter-brand-logo";
+import { TONE, COMMENT_STATUS_TONE } from "@/lib/status-tone";
 
 type CommentField =
   | "INTRO"
@@ -348,7 +349,7 @@ export function PreviewClient({
           <h1 className="font-display text-3xl tracking-tight">{newsletter.title}</h1>
         </div>
         {label ? (
-          <span className="rounded-full bg-stone-200 px-3 py-1 text-xs uppercase tracking-wider text-stone-700">
+          <span className="rounded-full border border-border/[0.14] bg-white/5 px-3 py-1 text-xs uppercase tracking-wider text-muted-foreground">
             {label}
           </span>
         ) : null}
@@ -381,7 +382,7 @@ export function PreviewClient({
         onClick={handleFieldTap}
         className={cn(
           "newsletter-canvas overflow-hidden rounded-lg border bg-card font-['Arial'] shadow-sm",
-          isTouch && "[&_[data-field]]:cursor-pointer [&_[data-field]]:rounded-sm [&_[data-field]]:transition-colors [&_[data-field]:active]:bg-champagne/15"
+          isTouch && "[&_[data-field]]:cursor-pointer [&_[data-field]]:rounded-sm [&_[data-field]]:transition-colors [&_[data-field]:active]:bg-brand/15"
         )}
       >
         <div
@@ -522,7 +523,7 @@ export function PreviewClient({
           type="button"
           onClick={openDialog}
           style={{ top: popupPosition.top, left: popupPosition.left }}
-          className="fixed z-50 -translate-x-1/2 rounded-md bg-foreground px-3 py-1.5 text-xs font-medium text-background shadow-lg hover:opacity-90"
+          className="fixed z-50 -translate-x-1/2 rounded-md bg-[#1a1a1a] px-3 py-1.5 text-xs font-medium text-white shadow-lg hover:bg-black"
         >
           <MessageSquarePlus className="mr-1 inline h-3.5 w-3.5" />
           Comment
@@ -663,7 +664,7 @@ function FooterHtmlPreview({ html }: { html: string }) {
         srcDoc={srcDoc}
         sandbox="allow-same-origin"
         onLoad={measure}
-        className="block w-full rounded-md border bg-stone-100"
+        className="block w-full rounded-md border border-[#21212124] bg-[#eceae2]"
         style={{ height: height ? `${height}px` : "400px" }}
       />
     </div>
@@ -678,7 +679,7 @@ function FeaturedBlock({ featured }: { featured: Newsletter["featured"] }) {
   // Featured block is NOT commentable in v1 — render outside any data-field
   // element so it's invisible to the selection handler.
   return (
-    <div className="mt-10 rounded-md bg-stone-100 p-6 text-center">
+    <div className="mt-10 rounded-md bg-[#eceae2] p-6 text-center">
       {featured.imageUrl ? (
         /* eslint-disable-next-line @next/next/no-img-element */
         <img
@@ -830,14 +831,13 @@ function InlineCommentCard({
 }
 
 function CommentStatusPill({ status }: { status: CommentStatus }) {
-  const styles: Record<CommentStatus, string> = {
-    OPEN: "bg-amber-100 text-amber-900",
-    ACCEPTED: "bg-emerald-100 text-emerald-900",
-    REJECTED: "bg-rose-100 text-rose-900",
-    STALE: "bg-stone-200 text-stone-700",
-  };
   return (
-    <span className={cn("shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-medium uppercase tracking-wider", styles[status])}>
+    <span
+      className={cn(
+        "shrink-0 rounded-full border px-1.5 py-0.5 text-[9px] font-medium uppercase tracking-wider",
+        TONE[COMMENT_STATUS_TONE[status]].light,
+      )}
+    >
       {status === "OPEN" ? "Pending" : status === "ACCEPTED" ? "Applied" : status === "REJECTED" ? "Declined" : "Stale"}
     </span>
   );
@@ -985,7 +985,7 @@ function CommentDialog({
           </button>
         </div>
 
-        <div className="mb-4 rounded-md bg-stone-100 p-3">
+        <div className="mb-4 rounded-md border border-border/[0.14] bg-white/5 p-3">
           <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
             {isImage ? (anchor.field === "HERO_IMAGE" ? "Hero image" : "Story image") : "Selected"}
           </p>

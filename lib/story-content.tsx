@@ -40,7 +40,7 @@ export function StoryContentPreview({ content }: { content: string }) {
           ol: ({ children }) => <ol className="ml-5 list-decimal space-y-1">{children}</ol>,
           li: ({ children }) => <li className="leading-relaxed">{children}</li>,
           blockquote: ({ children }) => (
-            <blockquote className="border-l-2 border-muted-foreground/40 pl-3 italic text-muted-foreground">
+            <blockquote className="border-l-2 border-border/[0.28] pl-3 italic text-muted-foreground">
               {children}
             </blockquote>
           ),
@@ -49,15 +49,15 @@ export function StoryContentPreview({ content }: { content: string }) {
               href={href}
               target="_blank"
               rel="noreferrer"
-              className="text-primary underline underline-offset-2 hover:no-underline"
+              className="text-brand underline underline-offset-2 hover:no-underline"
             >
               {children}
             </a>
           ),
           code: ({ children }) => (
-            <code className="rounded bg-muted px-1 py-0.5 font-mono text-xs">{children}</code>
+            <code className="rounded-sm bg-white/[0.07] px-1 py-0.5 font-mono text-xs">{children}</code>
           ),
-          hr: () => <hr className="my-4 border-muted-foreground/20" />,
+          hr: () => <hr className="my-4 border-border/[0.14]" />,
           img: ({ src, alt }) => {
             const raw = typeof src === "string" ? src : "";
             if (!raw) return null;

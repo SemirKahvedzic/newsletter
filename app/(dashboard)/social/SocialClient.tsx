@@ -585,7 +585,7 @@ export function SocialClient({ tonePresets, docs, savedPosts }: Props) {
                   key={p.id}
                   className={cn(
                     "flex items-center gap-3 px-4 py-3 transition-colors",
-                    editor.postId === p.id ? "bg-champagne/10" : "",
+                    editor.postId === p.id ? "bg-brand/10" : "",
                   )}
                 >
                   <Share2 className="h-4 w-4 text-muted-foreground" strokeWidth={1.5} />
@@ -669,7 +669,7 @@ function PlatformChip({ label, on }: { label: string; on: boolean }) {
     <span
       className={cn(
         "rounded-sm px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wider",
-        on ? "bg-champagne/30 text-foreground" : "bg-muted text-muted-foreground/50 line-through",
+        on ? "bg-brand/20 text-foreground" : "bg-muted text-muted-foreground/50 line-through",
       )}
     >
       {label}
@@ -752,7 +752,7 @@ function PickerView({
                     key={p}
                     className={cn(
                       "flex cursor-pointer items-center gap-2 rounded-sm border px-3 py-2 text-sm transition-colors",
-                      checked ? "border-champagne bg-champagne/10" : "border-border hover:bg-secondary/50",
+                      checked ? "border-brand bg-brand/10" : "border-border hover:bg-secondary/50",
                     )}
                   >
                     <Checkbox checked={checked} onCheckedChange={() => togglePlatform(p)} />
@@ -804,13 +804,13 @@ function PickerView({
                 onClick={() => setSelectedDocId(picked ? null : d.id)}
                 className={cn(
                   "flex w-full items-center gap-3 px-4 py-3 text-left transition-colors",
-                  picked ? "bg-champagne/10" : "hover:bg-secondary/40",
+                  picked ? "bg-brand/10" : "hover:bg-secondary/40",
                 )}
               >
                 <span
                   className={cn(
                     "grid h-4 w-4 place-items-center rounded-full border",
-                    picked ? "border-champagne bg-champagne" : "border-muted-foreground/40",
+                    picked ? "border-brand bg-brand" : "border-muted-foreground/40",
                   )}
                 >
                   {picked ? <span className="h-1.5 w-1.5 rounded-full bg-background" /> : null}
@@ -820,7 +820,7 @@ function PickerView({
                   <div className="flex items-center gap-2">
                     <p className="truncate text-sm font-medium">{d.title}</p>
                     {!d.isOwn ? (
-                      <span className="shrink-0 rounded-sm bg-stone-200 px-1.5 py-0.5 text-[10px] uppercase tracking-wider text-stone-700">
+                      <span className="shrink-0 rounded-sm border border-border/[0.14] bg-white/5 px-1.5 py-0.5 text-[10px] uppercase tracking-wider text-muted-foreground">
                         by {d.createdBy}
                       </span>
                     ) : null}
@@ -887,9 +887,9 @@ function EditorView({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border bg-champagne/10 px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border bg-brand/10 px-4 py-3">
         <div className="flex items-center gap-3">
-          <Sparkles className="h-5 w-5 text-champagne" strokeWidth={1.5} />
+          <Sparkles className="h-5 w-5 text-brand" strokeWidth={1.5} />
           <div>
             <p className="font-medium">Social post</p>
             <p className="text-xs text-muted-foreground">

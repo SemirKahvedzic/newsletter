@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { NewsletterClient, type SavedNewsletter, type TranslatedDoc } from "./NewsletterClient";
+import { PageHeader } from "@/components/shared/PageHeader";
 
 export default async function NewsletterPage() {
   const session = await auth();
@@ -62,13 +63,15 @@ export default async function NewsletterPage() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-8">
-      <header>
-        <p className="eyebrow">Editorial</p>
-        <h1 className="font-display text-3xl tracking-tight">Newsletter</h1>
-        <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
-          Pick five translated stories, generate the weekly template, and ship it as a ready-to-send HTML email.
-        </p>
-      </header>
+      <PageHeader
+        eyebrow="Editorial"
+        title="Newsletter"
+        lede={
+          <>
+            Pick five translated stories, generate the weekly template, and ship it as a ready-to-send HTML email.
+          </>
+        }
+      />
       <NewsletterClient docs={availableDocs} savedNewsletters={saved} />
     </div>
   );

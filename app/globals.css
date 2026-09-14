@@ -2,56 +2,115 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * Roarington design system — `orange-black` theme.
+ *
+ * Tokens below are transcribed from the production design system at
+ * world.test.roarington.com (`:root,[data-theme=orange-black]`). Names are kept
+ * verbatim so the block can be re-synced when the design system moves.
+ *
+ * Colours are space-separated RGB triples, consumed in tailwind.config.ts as
+ * `rgb(var(--token) / <alpha-value>)` so opacity modifiers (bg-background/65)
+ * keep working.
+ */
 @layer base {
   :root {
-    --background: 36 24% 96%;
-    --foreground: 240 6% 5%;
-    --card: 0 0% 100%;
-    --card-foreground: 240 6% 5%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 240 6% 5%;
-    --primary: 240 6% 5%;
-    --primary-foreground: 36 24% 96%;
-    --secondary: 35 22% 92%;
-    --secondary-foreground: 240 6% 5%;
-    --muted: 35 22% 92%;
-    --muted-foreground: 240 4% 36%;
-    --accent: 41 47% 60%;
-    --accent-foreground: 240 6% 5%;
-    --destructive: 0 70% 38%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 35 18% 87%;
-    --input: 35 18% 87%;
-    --ring: 41 47% 60%;
-    --radius: 0.25rem;
-  }
+    /* ---- Roarington primitives (verbatim from the design system) ---- */
+    --black: 0 0 0;
+    --white: 255 255 255;
 
-  .dark {
-    --background: 240 5% 9%;
-    --foreground: 36 14% 92%;
-    --card: 240 4% 12%;
-    --card-foreground: 36 14% 92%;
-    --popover: 240 4% 12%;
-    --popover-foreground: 36 14% 92%;
-    --primary: 36 14% 92%;
-    --primary-foreground: 240 5% 9%;
-    --secondary: 240 4% 16%;
-    --secondary-foreground: 36 14% 92%;
-    --muted: 240 4% 16%;
-    --muted-foreground: 240 5% 65%;
-    --accent: 41 40% 55%;
-    --accent-foreground: 240 6% 5%;
-    --destructive: 0 60% 50%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 240 4% 20%;
-    --input: 240 4% 20%;
-    --ring: 41 40% 55%;
+    --gray-50: 239 239 239;
+    --gray-100: 223 223 223;
+    --gray-200: 208 207 207;
+    --gray-300: 187 186 186;
+    --gray-400: 165 164 164;
+    --gray-500: 144 143 143;
+    --gray-600: 96 96 96;
+    --gray-700: 82 82 82;
+    --gray-800: 69 69 69;
+    --gray-900: 33 33 33;
+
+    /* Brand accent — #FF6900 */
+    --accent-brand: 255 105 0;
+    --accent-brand-hover: 204 84 0;
+
+    /* Semantic ramps. The app runs on a near-black ground, so text uses the
+       400 step and fills use the 500/600 step at low alpha; the 700-900 steps
+       are tuned for light grounds and are not used here. */
+    --success-300: 104 202 146;
+    --success-400: 76 184 122;
+    --success-500: 39 174 96;
+    --success-600: 32 142 78;
+    --warning-300: 239 183 133;
+    --warning-400: 234 156 88;
+    --warning-500: 229 134 52;
+    --warning-600: 219 117 28;
+    --danger-300: 244 159 159;
+    --danger-400: 239 118 118;
+    --danger-500: 239 68 68;
+    --danger-600: 229 41 41;
+    --info-300: 148 189 245;
+    --info-400: 96 158 241;
+    --info-500: 47 128 237;
+    --info-600: 38 104 191;
+
+    /* Edges — white alpha on the dark ground. Complete colour values, not
+       triples, so they are used directly rather than through <alpha-value>. */
+    --edge: rgb(255 255 255 / 0.14);
+    --edge-strong: rgb(255 255 255 / 0.28);
+    --edge-soft: rgb(255 255 255 / 0.07);
+
+    --radius-4: 4px;
+    --radius-8: 8px;
+    --radius-12: 12px;
+    --radius-24: 24px;
+
+    --elevation-card: 0px 16px 44px rgba(0, 0, 0, 0.5);
+
+    --container-narrow: 36rem;
+    --container-default: 48rem;
+    --container-wide: 64rem;
+
+    --tracking-label: 0.16em;
+    --text-label: 11px;
+
+    /* ---- Bridge to the shadcn token names used across the app ---- */
+    --background: 0 0 0;
+    --foreground: 255 255 255;
+
+    /* --surface-solid #121212 / raised #1a1a1a */
+    --card: 18 18 18;
+    --card-foreground: 255 255 255;
+    --popover: 26 26 26;
+    --popover-foreground: 255 255 255;
+
+    /* Roarington's primary button: accent fill, black label */
+    --primary: 255 105 0;
+    --primary-foreground: 0 0 0;
+
+    /* Neutral surfaces — gray-900. `accent` here is shadcn's *hover surface*,
+       deliberately NOT the brand orange (that is `brand` in tailwind.config). */
+    --secondary: 33 33 33;
+    --secondary-foreground: 255 255 255;
+    --muted: 33 33 33;
+    --muted-foreground: 144 143 143;
+    --accent: 33 33 33;
+    --accent-foreground: 255 255 255;
+
+    --destructive: 229 41 41;
+    --destructive-foreground: 255 255 255;
+
+    --border: 255 255 255;
+    --input: 255 255 255;
+    --ring: 255 255 255;
+
+    --radius: 0.5rem; /* sm 4px · md 6px · lg 8px — matches --radius-4 / --radius-8 */
   }
 }
 
 @layer base {
   * {
-    @apply border-border;
+    @apply border-border/[0.14];
   }
   body {
     @apply bg-background text-foreground antialiased;
@@ -62,29 +121,78 @@
   }
 }
 
+/*
+ * Section label. Roarington sets --section-label-case: none, so this is sentence
+ * case rather than the uppercase the app used previously.
+ */
 .eyebrow {
-  @apply font-sans text-[11px] uppercase tracking-[0.22em] text-muted-foreground;
+  @apply font-sans text-muted-foreground;
+  font-size: var(--text-label);
+  letter-spacing: var(--tracking-label);
 }
 
 /*
- * Newsletter/email preview surface. The rendered email is always sent on the
- * light "paper" palette (see BRAND in newsletter-html.service.ts) — that's what
- * recipients see in their inbox — so the WYSIWYG preview must stay light even
- * when the dashboard is in dark mode. Locking the theme tokens to their light
- * values here keeps every bg-card / text-foreground / bg-foreground button /
- * border inside the preview resolving to the light palette, matching the email
- * and keeping the dark #1a1a1a wordmark readable on a white card.
+ * Checkerboard for surfaces that sit behind user images. The app ground is
+ * near-black, so a transparent PNG with dark ink would otherwise disappear —
+ * and a flat fill can't distinguish "transparent" from "white", which matters
+ * in an image-optimisation tool.
+ */
+.image-surface {
+  background-color: #8a8a8a;
+  background-image:
+    linear-gradient(45deg, rgba(0, 0, 0, 0.16) 25%, transparent 25%),
+    linear-gradient(-45deg, rgba(0, 0, 0, 0.16) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgba(0, 0, 0, 0.16) 75%),
+    linear-gradient(-45deg, transparent 75%, rgba(0, 0, 0, 0.16) 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 0 8px, 8px -8px, -8px 0px;
+}
+
+/*
+ * Newsletter/email preview surface.
+ *
+ * The rendered email is always sent on Roarington's LIGHT `orange-beige` palette
+ * (see BRAND in newsletter-html.service.ts) — that is what recipients see in
+ * their inbox — so this WYSIWYG preview must stay light even though the app
+ * itself is dark-only. Values here are derived from BRAND, not from a general
+ * light theme; keep the two in step.
+ *
+ * Every bridge token is pinned, including ones no preview currently reaches
+ * (--primary, --ring, --input, --destructive, --popover). Custom properties
+ * inherit, so an element's own declaration always wins over the :root value for
+ * that element and its descendants — but an unpinned token would fall through to
+ * the dark value if a <Button> or <Input> ever lands inside a preview.
+ *
+ * NOTE: `dark:` variants key off an ancestor class, NOT these variables, so a
+ * `dark:` utility used inside a preview would defeat this isolation. Don't add
+ * one below a .newsletter-canvas.
  */
 .newsletter-canvas {
-  --background: 36 24% 96%;
-  --foreground: 240 6% 5%;
-  --card: 0 0% 100%;
-  --card-foreground: 240 6% 5%;
-  --secondary: 35 22% 92%;
-  --secondary-foreground: 240 6% 5%;
-  --muted: 35 22% 92%;
-  --muted-foreground: 240 4% 36%;
-  --border: 35 18% 87%;
-  background-color: hsl(var(--card));
-  color: hsl(var(--foreground));
+  --background: 236 234 226; /* BRAND.bg   #eceae2 */
+  --foreground: 33 33 33; /* BRAND.ink  #212121 */
+  --card: 255 255 255; /* BRAND.card #ffffff */
+  --card-foreground: 33 33 33;
+  --popover: 255 255 255;
+  --popover-foreground: 33 33 33;
+  --primary: 33 33 33;
+  --primary-foreground: 255 255 255;
+  --secondary: 226 223 213; /* orange-beige --surface-solid #e2dfd5 */
+  --secondary-foreground: 33 33 33;
+  --muted: 226 223 213;
+  --muted-foreground: 144 143 143; /* BRAND.muted #908f8f */
+  --accent: 226 223 213;
+  --accent-foreground: 33 33 33;
+  --destructive: 229 41 41;
+  --destructive-foreground: 255 255 255;
+  --border: 33 33 33;
+  --input: 33 33 33;
+  --ring: 33 33 33;
+
+  background-color: rgb(var(--card));
+  color: rgb(var(--foreground));
+}
+
+/* The edge alpha differs per surface: white-on-black vs ink-on-paper. */
+.newsletter-canvas * {
+  border-color: rgb(var(--border) / 0.14);
 }

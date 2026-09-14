@@ -545,7 +545,7 @@ export function NewsletterClient({ docs, savedNewsletters }: Props) {
                   key={n.id}
                   className={cn(
                     "flex items-center gap-3 px-4 py-3 transition-colors",
-                    editor.newsletterId === n.id ? "bg-champagne/10" : "",
+                    editor.newsletterId === n.id ? "bg-brand/10" : "",
                   )}
                 >
                   <Mail className="h-4 w-4 text-muted-foreground" strokeWidth={1.5} />
@@ -761,7 +761,7 @@ function PickerView({
               <span
                 className={cn(
                   "rounded-sm border px-3 py-1 text-xs font-mono tabular-nums",
-                  ready ? "border-champagne/60 bg-champagne/10 text-foreground" : "text-muted-foreground",
+                  ready ? "border-brand/60 bg-brand/10 text-foreground" : "text-muted-foreground",
                 )}
               >
                 {selectedIds.length} / {REQUIRED}
@@ -789,7 +789,7 @@ function PickerView({
                 key={d.id}
                 className={cn(
                   "flex items-center gap-3 px-4 py-3 transition-colors",
-                  picked ? "bg-champagne/10" : "",
+                  picked ? "bg-brand/10" : "",
                 )}
               >
                 <Checkbox
@@ -802,14 +802,14 @@ function PickerView({
                   <div className="flex items-center gap-2">
                     <p className="truncate text-sm font-medium">
                       {picked ? (
-                        <span className="mr-2 inline-block rounded-sm bg-champagne/40 px-1.5 py-0.5 text-[10px] font-mono">
+                        <span className="mr-2 inline-block rounded-sm bg-brand/25 px-1.5 py-0.5 text-[10px] font-mono">
                           #{idx + 1}
                         </span>
                       ) : null}
                       {d.title}
                     </p>
                     {!d.isOwn ? (
-                      <span className="shrink-0 rounded-sm bg-stone-200 px-1.5 py-0.5 text-[10px] uppercase tracking-wider text-stone-700">
+                      <span className="shrink-0 rounded-sm border border-border/[0.14] bg-white/5 px-1.5 py-0.5 text-[10px] uppercase tracking-wider text-muted-foreground">
                         by {d.createdBy}
                       </span>
                     ) : null}
@@ -916,9 +916,9 @@ function EditorView({
   }, []);
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border bg-champagne/10 px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border bg-brand/10 px-4 py-3">
         <div className="flex items-center gap-3">
-          <Sparkles className="h-5 w-5 text-champagne" strokeWidth={1.5} />
+          <Sparkles className="h-5 w-5 text-brand" strokeWidth={1.5} />
           <div>
             <p className="font-medium">Newsletter template</p>
             <p className="text-xs text-muted-foreground">
@@ -1040,7 +1040,7 @@ function EditorView({
               <CardContent className="space-y-3 pt-6">
                 <div className="flex items-center justify-between gap-3">
                   <p className="text-xs text-muted-foreground">
-                    <span className="mr-2 inline-block rounded-sm bg-champagne/40 px-1.5 py-0.5 font-mono text-[10px]">
+                    <span className="mr-2 inline-block rounded-sm bg-brand/25 px-1.5 py-0.5 font-mono text-[10px]">
                       #{i + 1}
                     </span>
                     {source ? `Source: ${source.title}` : "Source: (unlinked)"}
@@ -1141,7 +1141,7 @@ function EditorView({
                 defaultLanguage="html"
                 value={editor.footerHtml}
                 onChange={(v) => onFooterHtmlChange(v ?? "")}
-                theme="vs"
+                theme="vs-dark"
                 options={{
                   minimap: { enabled: false },
                   fontSize: 13,
@@ -1231,7 +1231,7 @@ function CharField({
           <span
             className={cn(
               "font-mono text-[11px] tabular-nums",
-              over ? "text-destructive" : warn ? "text-amber-600 dark:text-amber-500" : "text-muted-foreground",
+              over ? "text-destructive" : warn ? "text-warning-400" : "text-muted-foreground",
             )}
           >
             {len}/{limit}

@@ -45,11 +45,14 @@ export function Sidebar({ role, isSuperAdmin }: { role: Role; isSuperAdmin: bool
             <Link
               key={item.href}
               href={item.href}
+              // Roarington marks the active nav item with the accent fill
+              // (--paddock-nav-active-bg) and a black label
+              // (--icon-button-selected-text).
               className={cn(
-                "flex items-center gap-3 rounded-sm px-3 py-2 text-sm transition-colors",
+                "flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card",
                 active
-                  ? "bg-secondary font-medium text-foreground"
-                  : "text-muted-foreground hover:bg-secondary/60 hover:text-foreground"
+                  ? "bg-brand font-button text-black"
+                  : "text-gray-500 hover:bg-white/5 hover:text-foreground"
               )}
             >
               <Icon className="h-4 w-4" strokeWidth={1.5} />

@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
 import { StoriesClient, type FolderSummary } from "./StoriesClient";
+import { PageHeader } from "@/components/shared/PageHeader";
 
 export default async function StoriesPage() {
   const folders = await db.storyFolder.findMany({
@@ -25,14 +26,15 @@ export default async function StoriesPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-8">
-      <header>
-        <p className="eyebrow">Library</p>
-        <h1 className="font-display text-3xl tracking-tight">Stories</h1>
-        <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
-          Drop a folder — its document and images upload as one "story". Open to preview files,
-          delete what you don't need, or download the whole folder as a ZIP.
-        </p>
-      </header>
+      <PageHeader
+        eyebrow="Library"
+        title="Stories"
+        lede={
+          <>
+            Drop a folder – its document and images upload as one “story”. Open to preview files, delete what you don’t need, or download the whole folder as a ZIP.
+          </>
+        }
+      />
       <StoriesClient initialFolders={summaries} />
     </div>
   );

@@ -4,6 +4,7 @@ import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { isSuperAdminFromDb } from "@/lib/auth/superAdmin";
 import { LogsClient, type LogRow } from "./LogsClient";
+import { PageHeader } from "@/components/shared/PageHeader";
 
 export const dynamic = "force-dynamic";
 
@@ -106,15 +107,15 @@ export default async function LogsPage({
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
-      <header>
-        <p className="eyebrow">Audit</p>
-        <h1 className="font-display text-3xl tracking-tight">Activity logs</h1>
-        <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
-          Chronological record of who created, edited, deleted, or otherwise touched
-          editorial content. Newest first. {total.toLocaleString()} event
-          {total === 1 ? "" : "s"} total.
-        </p>
-      </header>
+      <PageHeader
+        eyebrow="Audit"
+        title="Activity Logs"
+        lede={
+          <>
+            Chronological record of who created, edited, deleted, or otherwise touched editorial content. Newest first. {total.toLocaleString()} event {total === 1 ? "" : "s"} total.
+          </>
+        }
+      />
 
       <LogsClient
         rows={rows}

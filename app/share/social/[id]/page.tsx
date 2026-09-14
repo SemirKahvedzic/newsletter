@@ -77,17 +77,17 @@ export default async function SharedSocialPostPage({
   const hasAny = Boolean(linkedin || instagram || facebook);
 
   return (
-    <div className="min-h-screen bg-stone-50 py-10">
+    <div className="min-h-screen bg-background py-10">
       <div className="mx-auto max-w-6xl space-y-8 px-4">
         <header className="space-y-2">
-          <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-neutral-500">
+          <p className="eyebrow">
             Roarington · Social preview
           </p>
-          <h1 className="font-display text-2xl tracking-tight text-neutral-900">
+          <h1 className="font-display text-2xl tracking-tight text-foreground">
             {post.sourceTitle}
           </h1>
           {createdBy ? (
-            <p className="text-xs text-neutral-500">
+            <p className="text-xs text-muted-foreground">
               Created by {createdBy}
             </p>
           ) : null}
@@ -97,11 +97,11 @@ export default async function SharedSocialPostPage({
           <div className="grid grid-cols-1 items-start gap-10 md:grid-cols-2 md:gap-12 lg:grid-cols-3 lg:gap-14">
             {linkedin ? (
               <section className="space-y-3">
-                <div className="flex items-center gap-2 text-neutral-600">
+                <div className="flex items-center gap-2 text-muted-foreground">
                   <span className="grid h-7 w-7 place-items-center rounded-lg bg-[#0a66c2] text-white">
                     <Linkedin className="h-4 w-4" strokeWidth={2} />
                   </span>
-                  <p className="text-xs font-semibold uppercase tracking-wider text-neutral-500">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                     LinkedIn
                   </p>
                 </div>
@@ -111,11 +111,11 @@ export default async function SharedSocialPostPage({
 
             {instagram ? (
               <section className="space-y-3">
-                <div className="flex items-center gap-2 text-neutral-600">
+                <div className="flex items-center gap-2 text-muted-foreground">
                   <span className="grid h-7 w-7 place-items-center rounded-lg bg-gradient-to-tr from-[#f58529] via-[#dd2a7b] to-[#8134af] text-white">
                     <Instagram className="h-4 w-4" strokeWidth={2} />
                   </span>
-                  <p className="text-xs font-semibold uppercase tracking-wider text-neutral-500">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                     Instagram
                   </p>
                 </div>
@@ -125,11 +125,11 @@ export default async function SharedSocialPostPage({
 
             {facebook ? (
               <section className="space-y-3">
-                <div className="flex items-center gap-2 text-neutral-600">
+                <div className="flex items-center gap-2 text-muted-foreground">
                   <span className="grid h-7 w-7 place-items-center rounded-lg bg-[#1877f2] text-white">
                     <Facebook className="h-4 w-4" strokeWidth={2} />
                   </span>
-                  <p className="text-xs font-semibold uppercase tracking-wider text-neutral-500">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                     Facebook
                   </p>
                 </div>
@@ -138,13 +138,13 @@ export default async function SharedSocialPostPage({
             ) : null}
           </div>
         ) : (
-          <p className="rounded-md border border-dashed border-neutral-300 bg-white p-6 text-center text-sm text-neutral-500">
+          <p className="rounded-md border border-dashed border-border/[0.28] p-6 text-center text-sm text-muted-foreground">
             This post has no platform content yet.
           </p>
         )}
 
-        <footer className="pt-4 text-center text-[11px] text-neutral-400">
-          <Link href="/" className="hover:text-neutral-600">
+        <footer className="pt-4 text-center text-[11px] text-muted-foreground">
+          <Link href="/" className="hover:text-foreground">
             Roarington
           </Link>
         </footer>

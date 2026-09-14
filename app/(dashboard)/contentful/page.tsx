@@ -120,9 +120,9 @@ export default async function ContentfulPage({
         </Button>
       </header>
 
-      <div className="flex items-start gap-3 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm dark:border-amber-900/50 dark:bg-amber-950/30">
-        <Info className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-500" strokeWidth={1.5} />
-        <p className="text-amber-900 dark:text-amber-200">
+      <div className="flex items-start gap-3 rounded-md border border-warning-500/30 bg-warning-500/[0.12] px-4 py-3 text-sm">
+        <Info className="mt-0.5 h-4 w-4 shrink-0 text-warning-400" strokeWidth={1.5} />
+        <p className="text-warning-300">
           This workspace connects to Contentful using{" "}
           <strong className="font-semibold">Semir Kahvedzic&apos;s</strong> personal access token.
           Anything you do here — creating, editing, publishing, or deleting stories — is performed

@@ -556,12 +556,12 @@ export function TranslateDocClient({ tonePresets, savedDocs, styleGuide, canEdit
               onDrop={onDrop}
               onClick={() => !busy && fileRef.current?.click()}
               className={`flex cursor-pointer flex-col items-center justify-center rounded-md border-2 border-dashed p-10 text-center transition-colors sm:p-16 ${
-                dragging ? "border-champagne bg-champagne/10" : "border-border"
+                dragging ? "border-brand bg-brand/10" : "border-border"
               }`}
             >
               {busy ? (
                 <>
-                  <Loader2 className="mb-4 h-10 w-10 animate-spin text-champagne" strokeWidth={1.5} />
+                  <Loader2 className="mb-4 h-10 w-10 animate-spin text-brand" strokeWidth={1.5} />
                   <p className="font-display text-lg">Translating + generating SEO…</p>
                   <p className="mt-1 text-xs text-muted-foreground">
                     Usually 15–45 seconds depending on length.
@@ -635,9 +635,9 @@ export function TranslateDocClient({ tonePresets, savedDocs, styleGuide, canEdit
       ) : (
         // ── Editor for the currently-active translation ─────────────────
         <div className="space-y-6">
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border bg-champagne/10 px-4 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border bg-brand/10 px-4 py-3">
             <div className="flex items-center gap-3">
-              <Sparkles className="h-5 w-5 text-champagne" strokeWidth={1.5} />
+              <Sparkles className="h-5 w-5 text-brand" strokeWidth={1.5} />
               <div>
                 <p className="font-medium">{result.filename}</p>
                 <p className="text-xs text-muted-foreground">
@@ -662,7 +662,7 @@ export function TranslateDocClient({ tonePresets, savedDocs, styleGuide, canEdit
                   className="inline-flex items-center gap-1 text-xs text-muted-foreground"
                   title="Saved automatically"
                 >
-                  <Check className="h-3 w-3 text-emerald-600 dark:text-emerald-500" />
+                  <Check className="h-3 w-3 text-success-400" />
                   <span className="hidden sm:inline">Saved</span>
                 </span>
               )}
@@ -896,7 +896,7 @@ function SavedDocsSection({
       key={d.id}
       className={cn(
         "flex items-center gap-3 px-4 py-3 transition-colors",
-        savedId === d.id ? "bg-champagne/10" : "",
+        savedId === d.id ? "bg-brand/10" : "",
       )}
     >
       <Checkbox
@@ -928,7 +928,7 @@ function SavedDocsSection({
             {d.newsletters.map((n) => (
               <span
                 key={n.id}
-                className="inline-flex items-center gap-1 rounded-sm bg-champagne/30 px-1.5 py-0.5 text-[10px] font-medium text-foreground"
+                className="inline-flex items-center gap-1 rounded-sm bg-brand/20 px-1.5 py-0.5 text-[10px] font-medium text-foreground"
                 title={`In newsletter: ${n.title}`}
               >
                 <Mail className="h-2.5 w-2.5" strokeWidth={2} />
@@ -1226,7 +1226,7 @@ function CharField({
         <span
           className={cn(
             "font-mono text-[11px] tabular-nums",
-            over ? "text-destructive" : warn ? "text-amber-600 dark:text-amber-500" : "text-muted-foreground"
+            over ? "text-destructive" : warn ? "text-warning-400" : "text-muted-foreground"
           )}
         >
           {len}/{limit}

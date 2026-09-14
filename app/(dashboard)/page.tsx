@@ -4,6 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Button } from "@/components/ui/button";
 import { ArrowRight, FileText, Image as ImageIcon, Languages } from "lucide-react";
 import { formatDate } from "@/lib/utils";
+import { PageHeader } from "@/components/shared/PageHeader";
 
 export default async function DashboardHome() {
   const [folderCount, recentFolders] = await Promise.all([
@@ -19,21 +20,21 @@ export default async function DashboardHome() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-10">
-      <header>
-        <p className="eyebrow">Editorial Workspace</p>
-        <h1 className="font-display text-4xl tracking-tight">Overview</h1>
-      </header>
+      <PageHeader
+        eyebrow="Editorial Workspace"
+        title="Overview"
+      />
 
       <section className="grid gap-4 md:grid-cols-2">
         <Link href="/translate" className="block">
-          <Card className="h-full overflow-hidden border-champagne/40 bg-gradient-to-br from-champagne/15 via-champagne/5 to-transparent transition-shadow hover:shadow-md">
+          <Card className="h-full overflow-hidden border-brand/30 bg-gradient-to-br from-brand/[0.12] via-brand/[0.04] to-transparent transition-colors hover:border-brand/60">
             <CardContent className="flex h-full flex-col gap-4 py-6">
               <div className="flex items-start gap-4">
-                <div className="rounded-md bg-champagne/30 p-3">
+                <div className="rounded-md bg-brand p-3 text-black">
                   <Languages className="h-5 w-5" strokeWidth={1.5} />
                 </div>
                 <div>
-                  <p className="eyebrow">Quick tool</p>
+                  <p className="eyebrow">Quick Tool</p>
                   <h2 className="font-display text-2xl leading-tight">Translate a document</h2>
                   <p className="mt-1 max-w-md text-sm text-muted-foreground">
                     Drop Italian .docx → English Word doc with SEO + abstract.
@@ -48,14 +49,14 @@ export default async function DashboardHome() {
         </Link>
 
         <Link href="/images" className="block">
-          <Card className="h-full overflow-hidden border-champagne/40 bg-gradient-to-br from-champagne/15 via-champagne/5 to-transparent transition-shadow hover:shadow-md">
+          <Card className="h-full overflow-hidden border-brand/30 bg-gradient-to-br from-brand/[0.12] via-brand/[0.04] to-transparent transition-colors hover:border-brand/60">
             <CardContent className="flex h-full flex-col gap-4 py-6">
               <div className="flex items-start gap-4">
-                <div className="rounded-md bg-champagne/30 p-3">
+                <div className="rounded-md bg-brand p-3 text-black">
                   <ImageIcon className="h-5 w-5" strokeWidth={1.5} />
                 </div>
                 <div>
-                  <p className="eyebrow">Quick tool</p>
+                  <p className="eyebrow">Quick Tool</p>
                   <h2 className="font-display text-2xl leading-tight">Optimise images</h2>
                   <p className="mt-1 max-w-md text-sm text-muted-foreground">
                     Drop images → smart compression, crop, resize, convert format. Bulk ZIP download.

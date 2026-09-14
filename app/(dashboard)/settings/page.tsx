@@ -2,16 +2,17 @@ import { db } from "@/lib/db";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TonePresetEditor } from "./TonePresetEditor";
+import { PageHeader } from "@/components/shared/PageHeader";
 
 export default async function SettingsPage() {
   const tonePresets = await db.tonePreset.findMany({ orderBy: { isDefault: "desc" } });
 
   return (
     <div className="space-y-6">
-      <header>
-        <p className="eyebrow">Configuration</p>
-        <h1 className="font-display text-3xl tracking-tight">Settings</h1>
-      </header>
+      <PageHeader
+        eyebrow="Configuration"
+        title="Settings"
+      />
 
       <Tabs defaultValue="tone">
         <TabsList>
@@ -37,29 +38,42 @@ export default async function SettingsPage() {
           <Card>
             <CardHeader>
               <CardTitle>Brand identity</CardTitle>
-              <CardDescription>Editorial colour and type tokens.</CardDescription>
+              <CardDescription>
+                Roarington design system — <code>orange-black</code> theme.
+              </CardDescription>
             </CardHeader>
-            <CardContent className="space-y-3 text-sm">
+            <CardContent className="space-y-4 text-sm">
               <p className="text-muted-foreground">
-                Tokens currently live in <code>tailwind.config.ts</code>. Future enhancement: surface here for non-engineer editing.
+                These are the live theme tokens, rendered from CSS custom properties in{" "}
+                <code>app/globals.css</code> — they follow the design system rather than
+                restating it, so they cannot drift.
               </p>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                 {[
-                  { label: "Ink", value: "#0B0B0C" },
-                  { label: "Champagne", value: "#C9A961" },
-                  { label: "Porcelain", value: "#F7F4EE" },
-                  { label: "Graphite", value: "#2B2B2E" },
-                  { label: "Oxblood", value: "#5C1E20" },
-                  { label: "Mist", value: "#E6E2D9" },
+                  { label: "Accent", token: "--accent-brand" },
+                  { label: "Accent hover", token: "--accent-brand-hover" },
+                  { label: "Background", token: "--background" },
+                  { label: "Card", token: "--card" },
+                  { label: "Foreground", token: "--foreground" },
+                  { label: "Muted", token: "--muted-foreground" },
                 ].map((c) => (
-                  <div key={c.label} className="flex items-center gap-3 rounded-sm border p-3">
-                    <div className="h-8 w-8 rounded-sm border" style={{ backgroundColor: c.value }} />
-                    <div>
+                  <div key={c.label} className="flex items-center gap-3 rounded-md border border-border/[0.14] p-3">
+                    <div
+                      className="h-8 w-8 shrink-0 rounded-sm border border-border/[0.14]"
+                      style={{ backgroundColor: `rgb(var(${c.token}))` }}
+                    />
+                    <div className="min-w-0">
                       <p className="text-xs font-medium">{c.label}</p>
-                      <p className="font-mono text-xs text-muted-foreground">{c.value}</p>
+                      <p className="truncate font-mono text-xs text-muted-foreground">{c.token}</p>
                     </div>
                   </div>
                 ))}
+              </div>
+              <div className="space-y-1 border-t border-border/[0.14] pt-4">
+                <p className="font-display text-lg">Season Serif — display</p>
+                <p className="font-sans text-sm text-muted-foreground">
+                  Season Sans — body. Both self-hosted, variable 300–800.
+                </p>
               </div>
             </CardContent>
           </Card>

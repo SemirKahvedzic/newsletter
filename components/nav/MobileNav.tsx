@@ -1,14 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Menu } from "lucide-react";
 import type { Role } from "@prisma/client";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Sidebar } from "@/components/nav/Sidebar";
+import { SidebarFooter } from "@/components/nav/SidebarFooter";
+import { BrandMark } from "@/components/shared/BrandMark";
 
 type Props = {
   role: Role;
@@ -31,7 +31,7 @@ export function MobileNav({ role, isSuperAdmin, userLabel, signOutAction }: Prop
         <Button
           variant="ghost"
           size="icon"
-          className="md:hidden -ml-2 h-10 w-10"
+          className="-ml-2 h-10 w-10 md:hidden"
           aria-label="Open navigation"
         >
           <Menu className="h-5 w-5" strokeWidth={1.5} />
@@ -39,31 +39,14 @@ export function MobileNav({ role, isSuperAdmin, userLabel, signOutAction }: Prop
       </SheetTrigger>
       <SheetContent side="left" className="flex w-72 flex-col p-0">
         <SheetTitle className="sr-only">Navigation</SheetTitle>
-        <div className="border-b p-6">
-          <Link href="/" className="block">
-            <p className="eyebrow">Editorial</p>
-            <h1 className="font-display text-xl tracking-tight">Roarington</h1>
-          </Link>
+        <div className="border-b border-border/[0.14] px-6 py-5">
+          <BrandMark href="/" width={140} />
+          <p className="eyebrow mt-2">Editorial</p>
         </div>
-        <div className="flex-1 overflow-auto">
+        <div className="flex-1 overflow-auto py-2">
           <Sidebar role={role} isSuperAdmin={isSuperAdmin} />
         </div>
-        <div className="border-t p-4 text-xs">
-          <p className="truncate font-medium">{userLabel}</p>
-          <p className="mt-1 flex items-center gap-2 text-muted-foreground">
-            <Badge variant="outline">{role.toLowerCase()}</Badge>
-          </p>
-          <form action={signOutAction} className="mt-3">
-            <Button
-              type="submit"
-              variant="ghost"
-              size="sm"
-              className="w-full justify-start px-0 text-xs text-muted-foreground hover:bg-transparent hover:text-foreground"
-            >
-              Sign out
-            </Button>
-          </form>
-        </div>
+        <SidebarFooter userLabel={userLabel} role={role} signOutAction={signOutAction} />
       </SheetContent>
     </Sheet>
   );

@@ -296,7 +296,7 @@ export function ImagesClient() {
             onDragLeave={() => setDragging(false)}
             onDrop={onDrop}
             className={`flex flex-col items-center justify-center rounded-md border-2 border-dashed p-10 text-center transition-colors ${
-              dragging ? "border-champagne bg-champagne/10" : "border-border"
+              dragging ? "border-brand bg-brand/10" : "border-border"
             }`}
           >
             <UploadCloud className="mb-3 h-8 w-8 text-muted-foreground" strokeWidth={1.5} />
@@ -437,7 +437,7 @@ function ImageCard({
     <Card>
       <CardContent className="space-y-4 pt-6">
         <div className="flex items-start gap-3">
-          <div className="aspect-[4/3] w-20 shrink-0 overflow-hidden rounded-sm bg-muted sm:w-28">
+          <div className="image-surface aspect-[4/3] w-20 shrink-0 overflow-hidden rounded-sm sm:w-28">
             {item.processedUrl ? (
               <img src={item.processedUrl} alt={item.filename} className="h-full w-full object-cover" />
             ) : (
@@ -452,7 +452,7 @@ function ImageCard({
                 <>
                   {" → "}
                   <span className="font-medium text-foreground">{formatBytes(item.processedBytes)}</span>
-                  {savings > 0 ? <span className="ml-1 text-emerald-600 dark:text-emerald-400">−{savings}%</span> : null}
+                  {savings > 0 ? <span className="ml-1 text-success-400">−{savings}%</span> : null}
                 </>
               ) : null}
             </p>
