@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { Facebook, Instagram, Linkedin } from "lucide-react";
@@ -9,6 +10,58 @@ import {
 } from "@/components/social/PlatformPreview";
 
 export const dynamic = "force-dynamic";
+
+/**
+ * The unfurl for a shared social post. Names the story it was written from and
+ * says which platforms it covers, so a reviewer knows what they are opening.
+ * Noindex: these are unpublished drafts addressed only by id.
+ */
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const { id } = await params;
+  const post = await db.socialPost.findUnique({
+    where: { id },
+    select: {
+      sourceTitle: true,
+      linkedinBody: true,
+      instagramBody: true,
+      facebookBody: true,
+    },
+  });
+
+  if (!post) {
+    return { title: "Social post not found", robots: { index: false, follow: false } };
+  }
+
+  const platforms = [
+    post.linkedinBody && "LinkedIn",
+    post.instagramBody && "Instagram",
+    post.facebookBody && "Facebook",
+  ].filter(Boolean) as string[];
+
+  const title = post.sourceTitle || "Social post";
+  const description = platforms.length
+    ? `Draft copy for ${formatList(platforms)}, ready to review.`
+    : "Social post draft.";
+
+  return {
+    title,
+    description,
+    openGraph: { title, description, type: "article" },
+    twitter: { title, description },
+    robots: { index: false, follow: false },
+  };
+}
+
+/** "LinkedIn, Instagram, and Facebook" — Oxford comma, per the style guide. */
+function formatList(items: string[]): string {
+  if (items.length <= 1) return items[0] ?? "";
+  if (items.length === 2) return `${items[0]} and ${items[1]}`;
+  return `${items.slice(0, -1).join(", ")}, and ${items[items.length - 1]}`;
+}
 
 type Image = { key: string; url: string };
 

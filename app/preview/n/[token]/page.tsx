@@ -1,8 +1,45 @@
+import type { Metadata } from "next";
 import { db } from "@/lib/db";
 import { resolvePreviewToken } from "@/lib/newsletter/access";
 import { PreviewClient } from "./PreviewClient";
 
 export const dynamic = "force-dynamic";
+
+/**
+ * The unfurl a reviewer sees when this link is pasted into Slack or email.
+ * The newsletter's own title carries it; the card image is the branded default.
+ * Kept noindex — the token is the only thing protecting this page.
+ */
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ token: string }>;
+}): Promise<Metadata> {
+  const { token } = await params;
+  const resolved = await resolvePreviewToken(token);
+
+  if (!resolved.ok) {
+    return { title: "Preview link unavailable", robots: { index: false, follow: false } };
+  }
+
+  const newsletter = await db.newsletter.findUnique({
+    where: { id: resolved.link.newsletterId },
+    select: { title: true, subtitle: true },
+  });
+
+  const title = newsletter?.title ?? "Newsletter preview";
+  const description =
+    newsletter?.subtitle?.trim() ||
+    "Review this issue and leave comments on any section before it goes out.";
+
+  return {
+    title,
+    description,
+    openGraph: { title, description, type: "article" },
+    twitter: { title, description },
+    robots: { index: false, follow: false },
+  };
+}
 
 export default async function PublicPreviewPage({
   params,

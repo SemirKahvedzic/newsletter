@@ -1,6 +1,7 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { Toaster } from "@/components/shared/Toaster";
+import { appBaseUrl } from "@/lib/app-url";
 import "./globals.css";
 
 /*
@@ -37,9 +38,47 @@ const seasonSerif = localFont({
   ],
 });
 
+const DESCRIPTION =
+  "Roarington's internal editorial workspace — translate stories, build the newsletter, generate social posts and publish to Contentful.";
+
 export const metadata: Metadata = {
-  title: "Roarington · Newsletter",
-  description: "Editorial workflow for Roarington's weekly automotive newsletter",
+  // Absolute base for the social-card and icon URLs. Without it Next emits
+  // relative paths, which Slack and LinkedIn cannot resolve when unfurling.
+  metadataBase: new URL(appBaseUrl()),
+  title: {
+    default: "Roarington Editorial",
+    template: "%s · Roarington Editorial",
+  },
+  description: DESCRIPTION,
+  applicationName: "Roarington Editorial",
+  openGraph: {
+    type: "website",
+    siteName: "Roarington Editorial",
+    title: "Roarington Editorial",
+    description: DESCRIPTION,
+    locale: "en_GB",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Roarington Editorial",
+    description: DESCRIPTION,
+  },
+  // This is a staff tool behind a login: link previews should be rich, but the
+  // pages themselves have no business in a search index. The public preview and
+  // share routes are token- or id-addressed and reinforce this in their own
+  // metadata.
+  robots: {
+    index: false,
+    follow: false,
+    nocache: true,
+    googleBot: { index: false, follow: false },
+  },
+  formatDetection: { telephone: false, address: false, email: false },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#000000",
+  colorScheme: "dark",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

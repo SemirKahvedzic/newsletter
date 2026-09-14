@@ -60,7 +60,6 @@ export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult>
   }
 }
 
-export function appUrl(path = "/"): string {
-  const base = env.APP_URL ?? env.AUTH_URL ?? "http://localhost:3000";
-  return new URL(path, base).toString();
-}
+// Re-exported so existing callers keep importing it from here; the logic
+// now lives in lib/app-url.ts, shared with the page metadata.
+export { appUrl } from "@/lib/app-url";

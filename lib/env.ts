@@ -26,6 +26,12 @@ const schema = z.object({
   RESEND_API_KEY: z.string().min(1).optional(),
   EMAIL_FROM: z.string().min(1).optional(),
   APP_URL: z.string().url().optional(),
+  // What .env.example and .env.local actually set. Declared here so
+  // appBaseUrl() can fall back to it — without this, APP_URL was never set
+  // anywhere and every absolute URL silently came from AUTH_URL.
+  NEXT_PUBLIC_APP_URL: z.string().url().optional(),
+  // Injected by Vercel; the public host of the production deployment.
+  VERCEL_PROJECT_PRODUCTION_URL: z.string().min(1).optional(),
 
   // Public Roarington site (used for footer nav in newsletter HTML)
   SITE_URL: z.string().url().default("https://www.roarington.com"),
