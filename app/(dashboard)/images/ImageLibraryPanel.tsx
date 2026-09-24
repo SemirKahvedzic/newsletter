@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ArrowLeft, ArrowRight, Copy, Download, Loader2, RefreshCw, Trash2, X } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
@@ -10,8 +10,13 @@ import { cn, formatBytes } from "@/lib/utils";
 
 // How many saved images to show per page.
 const PAGE_SIZE = 20;
+// Mirrors IMAGE_LIBRARY_LIMIT on the server (lib/s3.ts), which is not imported
+// here because that module pulls the S3 client and server env into the bundle.
+const LIBRARY_LIMIT = 50;
+// How long a locally saved image is kept visible even if a listing omits it.
+const RECENT_WINDOW_MS = 60_000;
 
-type LibraryImage = {
+export type LibraryImage = {
   key: string;
   url: string;
   size: number;
@@ -20,7 +25,26 @@ type LibraryImage = {
 
 export type ImageLibraryPanelHandle = {
   refresh: () => void;
+  upsert: (item: LibraryImage) => void;
 };
+
+type RecentEntry = { item: LibraryImage; at: number };
+
+function sortNewestFirst(items: LibraryImage[]) {
+  return [...items].sort((a, b) => b.lastModified.localeCompare(a.lastModified));
+}
+
+/** Add recently saved images that a (possibly lagging) listing left out. */
+function mergeRecent(listed: LibraryImage[], recent: Map<string, RecentEntry>) {
+  const now = Date.now();
+  for (const [key, entry] of recent) {
+    if (now - entry.at > RECENT_WINDOW_MS) recent.delete(key);
+  }
+  const listedKeys = new Set(listed.map((it) => it.key));
+  const missing = [...recent.values()].map((e) => e.item).filter((it) => !listedKeys.has(it.key));
+  if (missing.length === 0) return listed;
+  return sortNewestFirst([...listed, ...missing]).slice(0, LIBRARY_LIMIT);
+}
 
 export function ImageLibraryPanel({
   onReady,
@@ -35,14 +59,30 @@ export function ImageLibraryPanel({
   const [bulkDeleting, setBulkDeleting] = useState(false);
   const [page, setPage] = useState(1);
 
+  // Only the most recent listing request may update state. A slow request
+  // started earlier (typically the page-load fetch on a cold serverless function)
+  // would otherwise resolve after the post-save refresh and overwrite the fresh
+  // list with a stale one, making just-saved images "disappear".
+  const loadSeq = useRef(0);
+  const abortRef = useRef<AbortController | null>(null);
+  // Images saved from this page in the last minute. A listing that has not yet
+  // caught up with a fresh upload must not hide them again.
+  const recentRef = useRef<Map<string, RecentEntry>>(new Map());
+
   const load = useCallback(async () => {
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+    const seq = ++loadSeq.current;
     setLoading(true);
     try {
-      const res = await fetch("/api/images/library", { cache: "no-store" });
+      const res = await fetch("/api/images/library", { cache: "no-store", signal: controller.signal });
       const json = await res.json();
+      if (seq !== loadSeq.current) return; // superseded by a newer request
       if (!res.ok) throw new Error(json?.error ?? `Failed (${res.status})`);
       setConfigured(json.configured ?? true);
-      const nextItems: LibraryImage[] = json.items ?? [];
+      const listed: LibraryImage[] = json.items ?? [];
+      const nextItems = mergeRecent(listed, recentRef.current);
       setItems(nextItems);
       // Drop any selections that no longer exist after a reload.
       setSelected((prev) => {
@@ -51,10 +91,21 @@ export function ImageLibraryPanel({
         return next.size === prev.size ? prev : next;
       });
     } catch (err) {
+      if (seq !== loadSeq.current) return;
+      if (err instanceof DOMException && err.name === "AbortError") return;
       toast.error(err instanceof Error ? err.message : "Failed to load library");
     } finally {
-      setLoading(false);
+      if (seq === loadSeq.current) setLoading(false);
     }
+  }, []);
+
+  /** Show a just-saved image immediately, without waiting for the listing. */
+  const upsert = useCallback((item: LibraryImage) => {
+    recentRef.current.set(item.key, { item, at: Date.now() });
+    setItems((prev) =>
+      sortNewestFirst([item, ...prev.filter((it) => it.key !== item.key)]).slice(0, LIBRARY_LIMIT),
+    );
+    setPage(1);
   }, []);
 
   useEffect(() => {
@@ -62,8 +113,8 @@ export function ImageLibraryPanel({
   }, [load]);
 
   useEffect(() => {
-    if (onReady) onReady({ refresh: load });
-  }, [onReady, load]);
+    if (onReady) onReady({ refresh: load, upsert });
+  }, [onReady, load, upsert]);
 
   async function copyUrl(url: string) {
     try {
@@ -100,6 +151,7 @@ export function ImageLibraryPanel({
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json?.error ?? `Failed (${res.status})`);
+      recentRef.current.delete(key);
       setItems((prev) => prev.filter((it) => it.key !== key));
       setSelected((prev) => {
         if (!prev.has(key)) return prev;
@@ -169,6 +221,7 @@ export function ImageLibraryPanel({
           .map((r) => r.value),
       );
       const fail = keys.length - deleted.size;
+      deleted.forEach((k) => recentRef.current.delete(k));
       setItems((prev) => prev.filter((it) => !deleted.has(it.key)));
       setSelected(new Set());
       if (deleted.size > 0) toast.success(`Removed ${deleted.size} image${deleted.size === 1 ? "" : "s"}`);

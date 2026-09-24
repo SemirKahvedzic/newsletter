@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { formatBytes } from "@/lib/utils";
 import { CropDialog, type CropResultPx } from "./CropDialog";
-import { ImageLibraryPanel, type ImageLibraryPanelHandle } from "./ImageLibraryPanel";
+import { ImageLibraryPanel, type ImageLibraryPanelHandle, type LibraryImage } from "./ImageLibraryPanel";
 
 type Format = "auto" | "jpeg" | "png" | "webp" | "avif";
 
@@ -170,7 +170,7 @@ export function ImagesClient() {
     });
   }
 
-  async function uploadOne(target: ImageItem) {
+  async function uploadOne(target: ImageItem): Promise<LibraryImage | null> {
     if (!target.processedBlob || !target.processedFormat) {
       throw new Error("Image isn't ready yet");
     }
@@ -182,6 +182,7 @@ export function ImagesClient() {
     const res = await fetch("/api/images/library", { method: "POST", body: fd });
     const json = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(json?.error ?? `Failed (${res.status})`);
+    return (json?.item as LibraryImage | undefined) ?? null;
   }
 
   async function saveToLibrary(id: string) {
@@ -189,8 +190,9 @@ export function ImagesClient() {
     if (!target) return;
     setItems((prev) => prev.map((it) => (it.id === id ? { ...it, saveState: "saving" } : it)));
     try {
-      await uploadOne(target);
+      const saved = await uploadOne(target);
       setItems((prev) => prev.map((it) => (it.id === id ? { ...it, saveState: "saved" } : it)));
+      if (saved) libraryHandleRef.current?.upsert(saved);
       toast.success("Saved to library");
       libraryHandleRef.current?.refresh();
     } catch (err) {
@@ -216,8 +218,9 @@ export function ImagesClient() {
     let failCount = 0;
     for (const target of targets) {
       try {
-        await uploadOne(target);
+        const saved = await uploadOne(target);
         setItems((prev) => prev.map((it) => (it.id === target.id ? { ...it, saveState: "saved" } : it)));
+        if (saved) libraryHandleRef.current?.upsert(saved);
         okCount += 1;
       } catch {
         setItems((prev) => prev.map((it) => (it.id === target.id ? { ...it, saveState: "error" } : it)));
