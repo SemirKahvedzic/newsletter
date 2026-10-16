@@ -26,7 +26,7 @@ There is no test suite. Verify changes with `npm run typecheck` and by driving t
 - **Claude** via `@anthropic-ai/sdk` — all AI calls go through `lib/services/claude.service.ts`. Model from `env.CLAUDE_MODEL` (default `claude-sonnet-4-6`). System prompts sent as `cache_control: ephemeral` blocks.
 - **Contentful** (delivery + management SDKs) for story publishing.
 - Image processing: **sharp**. Word import/export: **mammoth** (read) + **docx** (write). Browser: **react-image-crop**, **jszip**.
-- Storage: **Vercel Blob** (story-folder files) and **Supabase S3** (rolling image library). Email: **Resend** (optional).
+- Storage: **Vercel Blob** — a private store for story-folder files (`BLOB_READ_WRITE_TOKEN`) and a separate public store for the rolling image library (`newsletter_img_READ_WRITE_TOKEN`, `lib/image-library.ts`). Email: **Resend** (optional).
 
 `serverExternalPackages` in `next.config.ts` marks sharp/pino/anthropic/bcryptjs/mammoth/docx as Node-only — the routes using them set `runtime = 'nodejs'` and are not Edge-compatible.
 
@@ -62,7 +62,7 @@ prisma/                     # schema.prisma, seed.ts, migrations
 - `(dashboard)/layout.tsx` server-side redirects unauthenticated users to `/login`; the sidebar shows/hides links by `role` + super-admin.
 - Roles: `ADMIN` (everything, incl. `user:manage` + `settings:manage`) and `MANAGER` (full editorial workflow, no user/settings). Permission matrix and story state-machine transitions live in `lib/permissions.ts` (`can()`, `canTransition()`). Add new capabilities to the `Action` union + `RULES` there.
 - The seeded admin is **protected** (`User.protected`) — cannot be deleted or demoted. `lib/auth/superAdmin.ts` identifies the super-admin (hardcoded email + `protected` check); it is the only account that sees `/logs`.
-- Optional integrations self-gate: `isContentfulConfigured()` / `isS3Configured()` hide the feature when their env vars are absent. Only `DATABASE_URL`, `AUTH_SECRET`, `ANTHROPIC_API_KEY`, and `BLOB_READ_WRITE_TOKEN` are strictly required to boot.
+- Optional integrations self-gate: `isContentfulConfigured()` / `isImageLibraryConfigured()` hide the feature when their env vars are absent. Only `DATABASE_URL`, `AUTH_SECRET`, `ANTHROPIC_API_KEY`, and `BLOB_READ_WRITE_TOKEN` are strictly required to boot.
 
 ## Domain model (Prisma)
 

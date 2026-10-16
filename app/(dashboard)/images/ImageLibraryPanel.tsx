@@ -10,8 +10,8 @@ import { cn, formatBytes } from "@/lib/utils";
 
 // How many saved images to show per page.
 const PAGE_SIZE = 20;
-// Mirrors IMAGE_LIBRARY_LIMIT on the server (lib/s3.ts), which is not imported
-// here because that module pulls the S3 client and server env into the bundle.
+// Mirrors IMAGE_LIBRARY_LIMIT on the server (lib/image-library.ts), which is not imported
+// here because that module pulls the Blob client and server env into the bundle.
 const LIBRARY_LIMIT = 50;
 // How long a locally saved image is kept visible even if a listing omits it.
 const RECENT_WINDOW_MS = 60_000;
@@ -235,7 +235,7 @@ export function ImageLibraryPanel({
     return (
       <Card>
         <CardContent className="py-6 text-sm text-muted-foreground">
-          Supabase S3 is not configured. Set <code>SUPABASE_S3_*</code> env vars to enable the library.
+          The image library is not configured. Set <code>newsletter_img_READ_WRITE_TOKEN</code> to a public Vercel Blob store to enable it.
         </CardContent>
       </Card>
     );

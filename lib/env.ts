@@ -9,19 +9,16 @@ const schema = z.object({
   ANTHROPIC_API_KEY: z.string().min(1),
   CLAUDE_MODEL: z.string().default("claude-sonnet-4-6"),
 
+  // Private Blob store for story-folder files.
   BLOB_READ_WRITE_TOKEN: z.string().min(1),
+  // Separate *public* Blob store for the rolling image library (/images).
+  // Optional: the library hides itself when this is absent.
+  newsletter_img_READ_WRITE_TOKEN: z.string().min(1).optional(),
 
   CONTENTFUL_SPACE_ID: z.string().min(1).optional(),
   CONTENTFUL_ENVIRONMENT: z.string().min(1).default("master"),
   CONTENTFUL_MANAGEMENT_TOKEN: z.string().min(1).optional(),
   CONTENTFUL_DELIVERY_TOKEN: z.string().min(1).optional(),
-
-  SUPABASE_S3_ENDPOINT: z.string().url().optional(),
-  SUPABASE_S3_REGION: z.string().min(1).optional(),
-  SUPABASE_S3_BUCKET: z.string().min(1).optional(),
-  SUPABASE_S3_ACCESS_KEY_ID: z.string().min(1).optional(),
-  SUPABASE_S3_SECRET_ACCESS_KEY: z.string().min(1).optional(),
-  SUPABASE_PUBLIC_URL: z.string().url().optional(),
 
   RESEND_API_KEY: z.string().min(1).optional(),
   EMAIL_FROM: z.string().min(1).optional(),

@@ -2,11 +2,11 @@ import { NextResponse, type NextRequest } from "next/server";
 import { requireSession, badRequest, serverError } from "@/lib/api";
 import {
   IMAGE_LIBRARY_LIMIT,
-  isS3Configured,
+  isImageLibraryConfigured,
   listLibraryImages,
   pruneLibrary,
   uploadLibraryImage,
-} from "@/lib/s3";
+} from "@/lib/image-library";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -16,7 +16,7 @@ const MAX_BYTES = 25 * 1024 * 1024;
 export async function GET() {
   const sessionOrError = await requireSession();
   if (sessionOrError instanceof NextResponse) return sessionOrError;
-  if (!isS3Configured()) {
+  if (!isImageLibraryConfigured()) {
     return NextResponse.json({ items: [], configured: false });
   }
   try {
@@ -30,7 +30,7 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   const sessionOrError = await requireSession();
   if (sessionOrError instanceof NextResponse) return sessionOrError;
-  if (!isS3Configured()) {
+  if (!isImageLibraryConfigured()) {
     return NextResponse.json({ error: "Image library is not configured" }, { status: 503 });
   }
 

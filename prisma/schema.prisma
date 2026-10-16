@@ -382,7 +382,7 @@ model SocialPost {
 
   // Each platform is nullable so a post can target a subset of platforms.
   // Tags stored as a space-separated string of "#Foo #Bar" for direct copy.
-  // Images stored as JSON array of { key, url } from the Supabase image library.
+  // Images stored as JSON array of { key, url } from the image library (Vercel Blob).
   linkedinBody    String? @db.Text
   linkedinTags    String?
   linkedinImages  Json?

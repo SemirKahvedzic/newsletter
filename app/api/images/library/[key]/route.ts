@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireSession, serverError } from "@/lib/api";
-import { deleteLibraryImage, isS3Configured } from "@/lib/s3";
+import { deleteLibraryImage, isImageLibraryConfigured } from "@/lib/image-library";
 
 export const runtime = "nodejs";
 
@@ -10,7 +10,7 @@ export async function DELETE(
 ) {
   const sessionOrError = await requireSession();
   if (sessionOrError instanceof NextResponse) return sessionOrError;
-  if (!isS3Configured()) {
+  if (!isImageLibraryConfigured()) {
     return NextResponse.json({ error: "Image library is not configured" }, { status: 503 });
   }
   try {
